@@ -8,7 +8,7 @@
 
       implicit none
       
-      external :: proc_bsn, proc_date_time, proc_db, proc_read, hyd_connect, exco_db_read, dr_db_read
+      external :: proc_bsn, proc_date_time, proc_db, proc_read, hyd_connect, exco_db_read, dr_db_read, powerp_read
       external :: cli_lapse, object_read_output, om_water_init, pest_cha_res_read, path_cha_res_read
       external :: salt_cha_read, cs_cha_read, lsu_read_elements, proc_hru, proc_cha, proc_aqu
       external :: dtbl_lum_read, hru_lte_read, proc_cond, res_read_weir, dtbl_res_read, dtbl_scen_read
@@ -110,6 +110,9 @@
       call wet_read_salt_cs
       if (db_mx%wet_dat > 0) call wet_all_initial
       call wet_fp_init
+
+      ! read powerplants
+      call powerp_read
       
       !! initialize carbon and nutrient contents for each hru
       do ihru = 1, sp_ob%hru

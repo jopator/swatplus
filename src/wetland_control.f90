@@ -188,7 +188,14 @@
         evol_m3 = wet_ob(j)%evol
         call conditions (j, irel)
         call res_hydro (j, irel, pvol_m3, evol_m3)
-      end if 
+        !! Jose T 2026: release taken out of the wetland storage here (was done inside res_hydro "days" only, which
+        !! took it twice from reservoirs: res_control subtracts it too)
+        wet(j)%flo = wet(j)%flo - ht2%flo
+        if (wet(j)%flo < 0.) then
+          ht2%flo = ht2%flo + wet(j)%flo
+          wet(j)%flo = 0.
+        end if
+      end if
       
       !! surface runoff from wetland is discharge (outflow) ht2
       surfq(j) = ht2%flo / wsa1 !mm

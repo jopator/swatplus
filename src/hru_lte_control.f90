@@ -426,7 +426,12 @@
          !! set values for outflow hydrograph
          !! storage locations set to zero are not currently used
          ob(icmd)%peakrate = peakr
-         ob(icmd)%hd(1)%temp = 5. + .75 * tave        !!wtmp
+         if (w_temp%method == 0) then
+           ob(icmd)%hd(1)%temp = 5. + .75 * tave        !!wtmp
+         else
+           !! lte hru: all runoff at lambda * T_air,lag (Ficklin et al. 2012)   |Jose T 2026
+           ob(icmd)%hd(1)%temp = max(w_temp%tw_min, w_temp%sur_lat * max(w_temp%tw_min, wst(iwst)%airlag_avg))
+         end if
          ob(icmd)%hd(1)%flo = chflow * cnv            !!qdr m3/d
          ob(icmd)%hd(1)%sed = sedin                   !!sedyld
          ob(icmd)%hd(1)%orgn = 0.

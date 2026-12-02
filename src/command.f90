@@ -27,6 +27,7 @@
       use soil_module
       use recall_module
       use water_allocation_module
+      use climate_module, only : wst
       implicit none
       
       external :: aqu_1d_control, aqu_cs_output, aqu_pesticide_output, aqu_salt_output, aquifer_output, &
@@ -362,7 +363,17 @@
               !case (4)    !average annual
               !  ob(icmd)%hd(1) = recall(irec)%hd(1,1)
               end select
-              
+
+              !! stream temperature method 1: recall temperature <= 0 C is taken as missing (orgmin tmp is 0
+              !! when not supplied); use the linear relation with the air temperature of the station   |Jose T 2026
+              if (w_temp%method > 0 .and. ob(icmd)%hd(1)%temp <= 0.) then
+                if (ob(icmd)%wst >= lbound(wst, 1) .and. ob(icmd)%wst <= ubound(wst, 1)) then
+                  ob(icmd)%hd(1)%temp = max(w_temp%tw_min, 5. + 0.75 * wst(ob(icmd)%wst)%weat%tave)
+                else
+                  ob(icmd)%hd(1)%temp = w_temp%tw_min
+                end if
+              end if
+
               rec_d(irec) = ob(icmd)%hd(1)
               
               if (cs_db%num_tot > 0) obcs(icmd)%hd(1) = hin_csz

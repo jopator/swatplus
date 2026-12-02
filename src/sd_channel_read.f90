@@ -70,6 +70,7 @@
       allocate (ch_out_m(0:sp_ob%chandeg))
       allocate (ch_out_y(0:sp_ob%chandeg))
       allocate (ch_out_a(0:sp_ob%chandeg))
+      allocate (ch_wtmp(0:sp_ob%chandeg))      !! water temperature per channel   |Jose T 2026
       allocate (ch_om_water_init(0:sp_ob%chandeg))
       allocate (fp_om_water_init(0:sp_ob%chandeg))
       allocate (chpst_d(0:sp_ob%chandeg))

@@ -157,6 +157,12 @@
         real, dimension(:), allocatable :: tlag     ! deg C      |daily average temperature for channel temp lag
         real :: airlag_temp = 0.            ! deg C      |average temperature w_temp%airlag_d days ago
         integer :: tlag_mne = 1             !            |next element (day) for the air temp linked list
+        real :: airlag_avg = 0.             ! deg C      |mean air temperature of the last w_temp%airlag_d days
+                                            !            |  (T_air,lag of Ficklin et al. 2012)   |Jose T 2026
+        logical :: tlag_init = .false.      !            |tlag filled with the first simulated day   |Jose T 2026
+        real :: tair_an = 0.                ! deg C      |running annual mean air temperature of the forcing
+                                            !            |(exponential moving average, 365 d; starts at the wgn
+                                            !            |tmp_an on the first day)   |Jose T 2026
       end type weather_station
       type (weather_station), dimension(:),allocatable :: wst
          

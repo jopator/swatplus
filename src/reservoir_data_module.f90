@@ -79,6 +79,7 @@
         real :: hA_b = 0.         !none          |GLOBathy stage-area exponent
         real :: hV_a = 0.         !km3 m^-hV_b   |GLOBathy stage-volume coeff: V(km3) = hV_a * h(m)**hV_b (br1/br2 used if zero)
         real :: hV_b = 0.         !none          |GLOBathy stage-volume exponent
+        integer :: n_mem = 5      !yr            |years of inflow memory of the Hanasaki/HYPE release (optional column)
       end type reservoir_hyd_data
       type (reservoir_hyd_data), dimension(:), allocatable :: res_hyd
       type (reservoir_hyd_data), dimension(:), allocatable :: res_hyddb

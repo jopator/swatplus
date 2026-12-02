@@ -12,8 +12,11 @@
       use res_cs_module
       
       implicit none
-      
+
+      external :: temp_init_linear
+
       integer :: ires = 0    !none          |counter
+      real :: t0_res = 0.    !deg C         |initial water temperature (method 1)   |Jose T 2026
       real :: lnvol = 0.     !              |
       real :: resdif = 0.    !              |
       real :: stage = 0.     !m             |water level above lake bottom (GLOBathy)
@@ -47,9 +50,10 @@
         !!! Non-irrigation
         res_ob(ires)%I_mean               = 0.0
         res_ob(ires)%S_ini                = res_ob(ires)%pvol                                   !Hanasaki capacity = principal volume
-        res_ob(ires)%N_memory             = 5                                                   !For now it will be fixed to 5
+        res_ob(ires)%N_memory             = res_hyd(ires)%n_mem                                 !hydrology.res n_mem (default 5)
         allocate(res_ob(ires)%I_mon_past(12*res_ob(ires)%N_memory))
         res_ob(ires)%I_mon_past           = 0.0                                                 !At the beggining of the simulation this is a 1D array of N*12 zeros
+        res_ob(ires)%n_mem_mon            = 0                                                   !No month recorded yet (counts from the operational year, see yr_op)
         allocate(res_ob(ires)%daily_inflow_array(1))
         res_ob(ires)%daily_inflow_array   = 0.0                                                 !Same as above, 1d array with zeros
         res_ob(ires)%c_ratio              = 0.51
@@ -61,7 +65,6 @@
         allocate(res_ob(ires)%daily_demand_array(1))
         res_ob(ires)%daily_demand_array   = 0.0
         res_ob(ires)%d_irrig_day          = 0.0
-        res_ob(ires)%irrig_track          = 0
 
         !! use br1 as lag - then compute actual br1 (no option to input actual br1)
         res_ob(ires)%lag_up   = res_hyd(ires)%br1
@@ -149,7 +152,13 @@
           init = res_init(i)%org_min
           res(ires) = om_init_water(init)
           call res_convert_mass (res(ires), res_ob(ires)%pvol)
-        
+          !! stream temperature method 1: initial storage temperature from the linear relation and the
+          !! start-month air temperature (om_water.ini tmp is not used)   |Jose T 2026
+          if (w_temp%method > 0) then
+            call temp_init_linear (ob(res_ob(ires)%ob)%wst, t0_res)
+            res(ires)%temp = t0_res
+          end if
+
           !! set initial reservoir org-min to reset for soft calibration
           res_om_init(ires) = res(ires)
 

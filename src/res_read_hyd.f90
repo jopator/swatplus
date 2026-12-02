@@ -51,8 +51,16 @@
          read (105,'(a)',iostat=eof) line
          if (eof < 0 .and. len_trim(line) == 0) exit
 
-         !! GLOBathy columns (hA_a hA_b hV_a hV_b) are optional - files without them are read as before
+         !! GLOBathy columns (hA_a hA_b hV_a hV_b) and n_mem (years of inflow memory) are optional:
+         !! 16 columns, else 15 (n_mem = 5), else 11 (no GLOBathy, n_mem = 5)
          read (line,*,iostat=ios) res_hyddb(ires)
+         if (ios /= 0) then
+           res_hyddb(ires)%n_mem = 5
+           read (line,*,iostat=ios) res_hyddb(ires)%name, res_hyddb(ires)%iyres, res_hyddb(ires)%mores, &
+             res_hyddb(ires)%psa, res_hyddb(ires)%pvol, res_hyddb(ires)%esa, res_hyddb(ires)%evol,      &
+             res_hyddb(ires)%k, res_hyddb(ires)%evrsv, res_hyddb(ires)%br1, res_hyddb(ires)%br2,        &
+             res_hyddb(ires)%hA_a, res_hyddb(ires)%hA_b, res_hyddb(ires)%hV_a, res_hyddb(ires)%hV_b
+         end if
          if (ios /= 0) then
            read (line,*) res_hyddb(ires)%name, res_hyddb(ires)%iyres, res_hyddb(ires)%mores,          &
              res_hyddb(ires)%psa, res_hyddb(ires)%pvol, res_hyddb(ires)%esa, res_hyddb(ires)%evol,    &
@@ -62,6 +70,7 @@
            res_hyddb(ires)%hV_a = 0.
            res_hyddb(ires)%hV_b = 0.
          end if
+         res_hyddb(ires)%n_mem = max(1, res_hyddb(ires)%n_mem)
 
         if (res_hyddb(ires)%pvol + res_hyddb(ires)%evol > 0.) then
           if(res_hyddb(ires)%pvol <= 0) res_hyddb(ires)%pvol = 0.9 * res_hyddb(ires)%evol

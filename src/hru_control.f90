@@ -13,7 +13,7 @@
          nd_30, pet_day, precip_eff, qday, latqrunon, gwsoilq, satexq, surf_bs, bss, bss_ex, brt, &
          gwsoiln, gwsoilp, satexq_chan, surqsalt, latqsalt, tilesalt, percsalt, urbqsalt,         & !rtb gwflow; rtb salt
          wetqsalt, wtspsalt, gwupsalt, surqcs, latqcs, tilecs, perccs, gwupcs, sedmcs, urbqcs,    &
-         wetqcs, wtspcs    !rtb cs
+         wetqcs, wtspcs, dormhr    !rtb cs
                                                                                                                                         !HAK 7/27/22
       use soil_module 
       use plant_module
@@ -427,6 +427,26 @@
           soil_prof_labp = soil_prof_labp + soil1(j)%mp(ly)%lab
         end do
         
+        !! tropical temp_gro perennials (|lat| < 20, dormhr < 0) never go dormant (pl_dormant), so phuacc never
+        !! resets and lai stays at lai_min. Restart the cycle at the wet-season onset (30-day P/PET > 0.5 after a
+        !! dry spell < 0.3; mseas = dry spell seen) or, in ever-wet climates, once phuacc > 1   |Jose T 2026
+        if (dormhr(j) < 0.) then
+          do ipl = 1, pcom(j)%npl
+            idp = pcom(j)%plcur(ipl)%idplt
+            if (pldb(idp)%typ == "perennial" .and. pldb(idp)%trig == "temp_gro" .and.               &
+                                                   pcom(j)%plcur(ipl)%gro == "y") then
+              if (wgn_pms(iwgn)%p_pet_rto < 0.3) pcom(j)%plcur(ipl)%mseas = "y"
+              if ((pcom(j)%plcur(ipl)%mseas == "y" .and. wgn_pms(iwgn)%p_pet_rto > 0.5) .or.          &
+                                                   pcom(j)%plcur(ipl)%phuacc > 1.) then
+                pcom(j)%plcur(ipl)%phuacc = 0.
+                pcom(j)%plg(ipl)%d_senes = 0.
+                pcom(j)%plcur(ipl)%idorm = "n"
+                pcom(j)%plcur(ipl)%mseas = "n"
+              end if
+            end if
+          end do
+        end if
+
         !! check monsoon season for tropical plants
         do ipl = 1, pcom(j)%npl
           if (pcom(j)%plcur(ipl)%mseas == "y") then

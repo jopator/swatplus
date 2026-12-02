@@ -41,13 +41,13 @@
         real :: I_mean  = 0.                                        !m3     |Annual mean inflow for the last N years
         real :: S_ini   = 0.                                        !m3     |Storage at the beginning of the operational year
         integer :: N_memory   = 5                                   !m3     |Number of years in the memory (by default 1 year)
+        integer :: n_mem_mon  = 0                                   !months |Months of inflow memory recorded since the res became operational (max 12*N_memory)   |Jose T 2026
         real, dimension(:), allocatable :: daily_inflow_array       !m3     |Array to store daily inflow for the month
         real :: c_ratio   = 0.51                                    !       |Capacity ratio
         real :: d_mean    = 0.0                                     !m3     |Annual mean irrigation demand
         real, dimension(:), allocatable :: d_mon_past               !m3     |Monthly mean irrigation demand for the last N*12 months
         real, dimension(:), allocatable :: daily_demand_array       !m3     |Array to store daily irrigation demand for the month
         real :: d_irrig_day = 0.0                                   !m3     |Daily irrigation demand
-        integer :: irrig_track = 0
 
         !! Additions for lake evaporation with bsn_cc%lake_evap = 1 (Penman with heat storage + air2water Tw)    |Jose T 2026
         real :: dep_mean = 0.                                       !m      |mean depth at principal spillway (pvol / psa)
@@ -60,6 +60,10 @@
         real :: tw_m = 0.                                           !deg C  |sum of daily tw for monthly output
         real :: tw_y = 0.                                           !deg C  |sum of monthly mean tw for yearly output
         real :: tw_a = 0.                                           !deg C  |sum of yearly mean tw for average annual output
+        real :: irr_dmd = 0.                                        !m3/d   |irrigation demand of the day used by the release (output)   |Jose T 2026
+        real :: irr_dmd_m = 0.                                      !m3/d   |sum of daily irr_dmd for monthly output
+        real :: irr_dmd_y = 0.                                      !m3/d   |sum of monthly mean irr_dmd for yearly output
+        real :: irr_dmd_a = 0.                                      !m3/d   |sum of yearly mean irr_dmd for average annual output
       end type reservoir
       type (reservoir), dimension(:),allocatable :: res_ob
       

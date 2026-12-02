@@ -240,12 +240,27 @@
         wgn_pms(iwgn)%pet_mce(ppet_mce) = wst(iwst)%weat%pet
         
         !! Calculate air temperature lag day for stream temperature
+        !! first simulated day: fill the whole lag array with today's air temperature (no past days yet)   |Jose T 2026
+        if (.not. wst(iwst)%tlag_init) then
+          wst(iwst)%tlag = wst(iwst)%weat%tave
+          !! running annual mean starts at the weather generator mean (decays with 365 d; < 1% after 5 years)
+          if (iwgn >= lbound(wgn_pms, 1) .and. iwgn <= ubound(wgn_pms, 1)) then
+            wst(iwst)%tair_an = wgn_pms(iwgn)%tmp_an
+          else
+            wst(iwst)%tair_an = wst(iwst)%weat%tave
+          end if
+          wst(iwst)%tlag_init = .true.
+        end if
+        !! running annual mean air temperature of the forcing (groundwater temperature, method 1)   |Jose T 2026
+        wst(iwst)%tair_an = wst(iwst)%tair_an + (wst(iwst)%weat%tave - wst(iwst)%tair_an) / 365.
         !! replace current day temperature
         wst(iwst)%tlag(wst(iwst)%tlag_mne) = wst(iwst)%weat%tave
         !! lag day is the next variable in array
         wst(iwst)%tlag_mne = wst(iwst)%tlag_mne + 1
         if (wst(iwst)%tlag_mne > w_temp%airlag_d) wst(iwst)%tlag_mne = 1
         wst(iwst)%airlag_temp = wst(iwst)%tlag(wst(iwst)%tlag_mne)
+        !! T_air,lag: mean air temperature of the last airlag_d days, today included (Ficklin et al. 2012)   |Jose T 2026
+        wst(iwst)%airlag_avg = sum(wst(iwst)%tlag) / real(w_temp%airlag_d)
       end do
             
 !! Calculate maximum half-hour rainfall fraction

@@ -19,13 +19,14 @@
       use channel_velocity_module
       use water_allocation_module
       use maximum_data_module
-      
+      use powerplant_module, only: ch_pp
+
       implicit none     
       
       external :: actions, ch_rtmusk, ch_rtpath, ch_rtpest, ch_watqual4, conditions, gwflow_canl, &
                   gwflow_gwsw, gwflow_satx, gwflow_tile, rcurv_interp_flo, sd_channel_sediment3, &
-                  wallo_control, cli_lapse
-    
+                  wallo_control, cli_lapse, ch_temp_exchange, powerp_heat
+
       integer :: isd_db = 0           !              |
       integer :: ipest = 0            !              |
       integer :: isalt = 0            !              |salt ion counter (rtb salt)
@@ -49,7 +50,16 @@
       real :: aqu_inflo = 0.          !m3            |aquifer inflow if using geomorphic baseflow
       integer :: iw = 0               !              |counter for water allocation object
       integer :: iwallo = 0           !              |variable to pass to wallo_control
-      
+      logical :: wq_day = .false.     !              |ch_watqual4 computed the water temperature today   |Jose T 2026
+      real :: twi = 0.                !deg C         |water temperature of the stored water (no inflow)   |Jose T 2026
+      real :: tw_ch = 0.              !deg C         |water temperature after heat exchange   |Jose T 2026
+      real :: dep_st = 0.             !m             |depth of the stored water               |Jose T 2026
+      real :: q_pp = 0.             !m3/s            |river flow for the power plant          |Jose T 2026
+      real :: v_pp = 0.             !m3              |stored water in the river               |Jose T 2026
+      real :: dt_pp = 0.            !degC            |warming from one plant                  |Jose T 2026
+      integer :: ipp = 0            !                |powerplant index                        |Jose T 2026
+      integer :: k = 0              !                |loop counter for power plants           |Jose T 2026 
+        
       ich = isdch
       isd_db = sd_dat(ich)%hyd
       iwst = ob(icmd)%wst
@@ -101,8 +111,11 @@
       w = wst(iwst)%weat
       if (bsn_cc%lapse == 1) call cli_lapse
       wst(iwst)%weat = w
-      ht1%temp = 5.0 + 0.75 * wst(iwst)%weat%tave
-      wtemp = 5.0 + 0.75 * wst(iwst)%weat%tave
+      !! method 0: linear temperature; method 1 keeps the mixed inflow temperature   |Jose T 2026
+      !! linear relation clipped at 0 C (as in the CoSWAT global model)   |Jose T 2026
+      if (w_temp%method == 0) ht1%temp = max(0., 5.0 + 0.75 * wst(iwst)%weat%tave)
+      wtemp = max(0., 5.0 + 0.75 * wst(iwst)%weat%tave)
+      wq_day = .false.
 
       if (sd_ch(ich)%msk%nsteps == 1) then
         ob(icmd)%tsin(1) = ht1%flo
@@ -197,7 +210,8 @@
       
       !! don't route constituents if flow is zero
       if (ht1%flo > 1.e-6) then
-          
+        wq_day = .true.
+
         jnut = sd_dat(ich)%nut
         ben_area = sd_ch(ich)%chw * sd_ch(ich)%chl
       
@@ -361,9 +375,41 @@
       end if
       
       !! calculate stream temperature
-      ob(icmd)%hd(1)%temp = 5. + .75 * wst(iwst)%weat%tave
-      ht2%temp = 5. + .75 * wst(iwst)%weat%tave
-      ch_stor(isdch)%temp = 5. + .75 * wst(iwst)%weat%tave
+      if (w_temp%method == 0) then
+      ob(icmd)%hd(1)%temp = max(0., 5. + .75 * wst(iwst)%weat%tave)      !! clipped at 0 C   |Jose T 2026
+      ht2%temp = max(0., 5. + .75 * wst(iwst)%weat%tave)
+      ch_stor(isdch)%temp = max(0., 5. + .75 * wst(iwst)%weat%tave)
+        ch_wtmp(isdch)%d = wtemp                              !! per-channel output   |Jose T 2026
+      else if (.not. wq_day) then
+        !! method 1, no inflow today (ch_watqual4 not called): heat exchange of the stored water over the
+        !! day, depth = stored volume / (width * length)   |Jose T 2026
+        if (ch_stor(isdch)%flo > 1.e-6) then
+          twi = ch_stor(isdch)%temp
+        else
+          twi = ht2%temp
+        end if
+        dep_st = ch_stor(isdch)%flo / (sd_ch(isdch)%chw * sd_ch(isdch)%chl * 1000.)
+        call ch_temp_exchange (twi, 24., dep_st, icmd, 2, tw_ch)
+        
+        if (ch_pp(isdch)%num > 0) then
+          q_pp = ht2%flo/86400.
+          v_pp = ht2%flo + tot_stor(isdch)%flo
+          ! loop on plant per chan and add heat
+          do k=1,ch_pp(isdch)%num
+            ipp = ch_pp(isdch)%ipp(k)
+            call powerp_heat(ipp,twi,q_pp,v_pp,dt_pp)
+            twi = twi + dt_pp
+          enddo
+        end if
+        
+        ht2%temp = tw_ch
+        ob(icmd)%hd(1)%temp = tw_ch
+        ch_stor(isdch)%temp = tw_ch
+        fp_stor(isdch)%temp = tw_ch
+        tot_stor(isdch)%temp = tw_ch
+        wtemp = tw_ch
+        ch_wtmp(isdch)%d = tw_ch
+      end if
       
       !! set constituents for routing
       if (cs_db%num_pests > 0) then

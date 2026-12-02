@@ -10,14 +10,17 @@
       use channel_data_module
       use sd_channel_module
       use water_body_module
-      
+      use powerplant_module, only : ch_pp
       implicit none
-      
-      external :: rcurv_interp_flo
+        
+      external :: rcurv_interp_flo, ch_temp_exchange, powerp_heat
       real, external :: theta, wq_k2m, wq_semianalyt
-
+      
       real :: tday = 0.
       real :: wtmp = 0.
+      real :: twi = 0.              !deg C         |water temperature after mixing (routing)   |Jose T 2026
+      real :: q_pp = 0.             !m3/s          |river flow
+      real :: v_pp = 0.             !m3            |stored water in the river
       real :: fll = 0.
       real :: gra = 0.
       real :: lambda = 0.
@@ -85,7 +88,11 @@
       real :: bc4_m = 0.
       real :: rs5_k = 0.
       real :: flo_rate = 0.
+      real :: dt_pp = 0.    !added temp from powerplant heat waste |Jose T 2026
       integer :: iwgn = 0
+      integer :: ipp  = 0   !powerplant number |Jose T 2026
+      integer :: k   = 0    !loop counter |Jose T 2026
+
 
       jrch = isdch
       icmd = sp_ob1%chandeg + jrch - 1
@@ -108,9 +115,40 @@
 
       !! calculate temperature in stream Stefan and Preudhomme. 1993.  Stream temperature estimation 
       !! from air temperature.  Water Res. Bull. p. 27-45 SWAT manual equation 2.3.13
-      wtmp = 5.0 + 0.75 * wst(iwst)%weat%tave
+      if (w_temp%method == 0) then
+        wtmp = 5.0 + 0.75 * wst(iwst)%weat%tave
       if (wtmp <= 0.) wtmp = 0.1
-      ht2%temp = wtmp
+        ht2%temp = wtmp
+      else
+        !! method 1 Based on Ficklin et al. (2012)   |Jose T 2026
+        !! T_w,initial: inflow mixed with the stored water by the routing (ch_rtmusk, flow weighted)
+        if (ht2%flo > 1.e-6) then
+          twi = ht2%temp
+        else
+          twi = ch_stor(jrch)%temp
+        end if
+        !! Thermal power plants -> heat added to the mixed water before the exchange
+        if (ch_pp(jrch)%num>0) then
+          q_pp = max(ht2%flo,ht1%flo)/86400.
+          v_pp = ht2%flo + tot_stor(jrch)%flo
+
+          do k=1,ch_pp(jrch)%num
+            ipp = ch_pp(jrch)%ipp(k)
+            call powerp_heat(ipp,twi,q_pp,v_pp,dt_pp)
+            twi = twi + dt_pp !Warming by plant
+          enddo
+        endif
+        !! rating curve again at the day's flow: the one set in sd_channel_control3 uses ht3%flo = 0 (SWAT+ bug)
+        call rcurv_interp_flo (jrch, max(ht2%flo, ht1%flo) / 86400.)
+        call ch_temp_exchange (twi, rcurv%ttime, rcurv%dep, icmd, 1, wtmp)
+        !! well-mixed reach: outflow and the water left in the reach leave the day at the same temperature
+        ht2%temp = wtmp
+        ch_stor(jrch)%temp = wtmp
+        fp_stor(jrch)%temp = wtmp
+        tot_stor(jrch)%temp = wtmp
+        wtemp = wtmp
+        ch_wtmp(jrch)%d = wtmp
+      end if
 
       !! benthic sources/losses in mg  
       rs2_s =  Theta(ch_nut(jnut)%rs2,thrs2,wtmp) * ben_area    !ch_hyd(jhyd)%l *ch_hyd(jhyd)%w * rt_delt

@@ -2,7 +2,7 @@
       
       use plant_data_module
       use basin_module
-      use hru_module, only : hru, ihru, ipl
+      use hru_module, only : hru, ihru, ipl, dormhr
       use plant_module
       use plant_data_module
       use carbon_module
@@ -52,7 +52,8 @@
       end if
       
       !! lai decline for temperature based perennials
-      if (pldb(idp)%typ == "perennial" .and. pldb(idp)%trig == "temp_gro") then
+      !! tropical temp_gro perennials (dormhr < 0) use the moisture branch below   |Jose T 2026
+      if (pldb(idp)%typ == "perennial" .and. pldb(idp)%trig == "temp_gro" .and. dormhr(j) >= 0.) then
         if (pcom(j)%plcur(ipl)%phuacc > pldb(idp)%dlai .and. pcom(j)%plg(ipl)%d_senes < 15.) then
           iob = hru(j)%obj_no
           iwst = ob(iob)%wst
@@ -86,7 +87,8 @@
       end if
       
       !! lai decline for moisture based perennials - use f(P/PET) to estimate drought stress
-      if (pldb(idp)%typ == "perennial" .and. pldb(idp)%trig == "moisture_gro") then
+      if (pldb(idp)%typ == "perennial" .and. (pldb(idp)%trig == "moisture_gro" .or.            &
+                                              dormhr(j) < 0.)) then
         iob = hru(j)%obj_no
         iwst = ob(iob)%wst
         iwgn = wst(iwst)%wco%wgn
