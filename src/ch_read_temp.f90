@@ -36,18 +36,32 @@
           if (eof < 0) exit
           read (line,*,iostat=ios) w_temp%name, w_temp%sno_mlt, w_temp%gw, w_temp%sur_lat, w_temp%airlag_d,       &
             w_temp%hex_coef1, w_temp%hex_coef2, w_temp%method, w_temp%k_fick, w_temp%eps_fick, w_temp%tw_min,      &
-            w_temp%lapse, w_temp%diag
-          if (ios /= 0) then
+            w_temp%lapse, w_temp%diag, w_temp%lk_mix
+
+          if (ios /= 0) then !try just 13 fields
             w_temp = wt_def
-            read (line,*,iostat=eof) w_temp%name, w_temp%sno_mlt, w_temp%gw, w_temp%sur_lat, w_temp%airlag_d,     &
+            read (line,*,iostat=ios) w_temp%name, w_temp%sno_mlt, w_temp%gw, w_temp%sur_lat, w_temp%airlag_d,       &
+              w_temp%hex_coef1, w_temp%hex_coef2, w_temp%method, w_temp%k_fick, w_temp%eps_fick, w_temp%tw_min,      &
+              w_temp%lapse, w_temp%diag
+          end if
+
+          if (ios /= 0) then !Fallback to just 7 fields
+            w_temp = wt_def
+            read (line,*,iostat=eof) w_temp%name, w_temp%sno_mlt, w_temp%gw, w_temp%sur_lat, w_temp%airlag_d,       &
               w_temp%hex_coef1, w_temp%hex_coef2
           end if
+
 
           if (w_temp%airlag_d < 1) w_temp%airlag_d = 6
           if (w_temp%method < 0 .or. w_temp%method > 2) then
             write (9003,*) "temperature.cha: unknown method", w_temp%method, ", linear method 0 used"
             w_temp%method = 0
           end if
+
+          if(w_temp%lk_mix<0 .or. w_temp%lk_mix>1) then
+            write (9003,*) "temperature.cha: unknown lk_mix", w_temp%lk_mix, ", it is set to 0"
+            w_temp%lk_mix = 0
+          end if           
           
           if (w_temp%method == 2 .and. w_temp%hex_coef1 <=0) then
             write (9003,*) "WARNING: temperature.cha: hex_coef is <= 0, it will be set to 1"
@@ -59,9 +73,15 @@
           if (w_temp%method == 0) then
             w_temp%lapse = 0
             w_temp%diag = 0
+            w_temp%lk_mix = 0
+          end if
+
+          if (w_temp%lk_mix == 1 .and. bsn_cc%lake_evap /= 1) then
+            write(9003,*) "lk_mix will be ignored because the lake evaporation method is not 1"
+            w_temp%lk_mix = 0
           end if
           
-          write (9003,*) "stream temperature lapse correction", w_temp%lapse, ", diagnostics", w_temp%diag
+          write (9003,*) "stream temperature lapse correction", w_temp%lapse, ", diagnostics", w_temp%diag, ", lake inflow mixing", w_temp%lk_mix
           !! daily heat exchange diagnostics, one line per channel and day (written in ch_temp_exchange)
           if (w_temp%diag == 1) then
             open (9150, file="channel_temp_diag.txt", recl=800)

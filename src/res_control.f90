@@ -55,6 +55,9 @@
       real :: ea_mm = 0.                               !mm/d          |evaporation component due to wind
       real :: evap_mm = 0.                             !mm/d          |lake evaporation
       integer :: it = 0                                !              |iteration counter
+      real :: k_in = 0.                                !1/d           |inflow exchange rate (Lake temperature)
+      real :: v_mix = 0.                               !m3            |volume the inflow mixes into (Lake temperature)
+      real :: h_wb = 0.                                !m             |depth of the wave base in lakes
 
       integer :: dom            = 0                                           !           |Day of month
       integer :: mon            = 0                                           !           |Month of year
@@ -199,8 +202,26 @@
           end if
           pp = res_ob(jres)%a2w(1) + res_ob(jres)%a2w(2) * res_ob(jres)%ta_prev - res_ob(jres)%a2w(3) * tw0          &
                + res_ob(jres)%a2w(5) * cos(pi2 * (t0 - res_ob(jres)%a2w(6)))
+          
+          k_in = 0.
+          if (w_temp%lk_mix == 1 .and. ht1%flo > 0. .and. tw0>0. .and. res_wat_d(jres)%area_ha>1.e-6) then
+            area_km2 = res_wat_d(jres)%area_ha/100.
+            if (tw0 < res_ob(jres)%th) then
+              v_mix=res(jres)%flo !mixed lake
+            else
+              h_wb = 45.7*sqrt(area_km2) / (21.4 + sqrt(area_km2))
+              v_mix = min(res(jres)%flo, res_wat_d(jres)%area_ha * 10000. * h_wb)
+            endif
+
+            if ((abs(ht1%temp - 4.) >= abs(tw0 - 4.) .or. tw0 < res_ob(jres)%th) .and. v_mix>1.e-6) then !inflow lighter or lake mixed
+              k_in = ht1%flo/v_mix
+            end if
+          end if
+
           tw1 = (2. * dd * tw0 + pp + res_ob(jres)%a2w(1) + res_ob(jres)%a2w(2) * ta_d                               &
-               + res_ob(jres)%a2w(5) * cos(pi2 * (t1 - res_ob(jres)%a2w(6)))) / (2. * dd + res_ob(jres)%a2w(3))
+               + res_ob(jres)%a2w(5) * cos(pi2 * (t1 - res_ob(jres)%a2w(6))) + 2.* dd * k_in * ht1%temp) &
+               / (2. * dd + res_ob(jres)%a2w(3) + 2.* dd * k_in)
+
           res_ob(jres)%tw = max(tw1, 0.)
           res_ob(jres)%th = max(4., min(res_ob(jres)%th, res_ob(jres)%tw))
           res_ob(jres)%ta_prev = ta_d

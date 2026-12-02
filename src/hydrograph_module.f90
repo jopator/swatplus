@@ -307,6 +307,7 @@
         real :: tw_min = 0.1        ! deg C         |method 1/2: minimum water temperature
         integer :: lapse = 0        ! none          |method 1/2: 1 = air temperature of channels, hrus and aquifers corrected to the object elevation with ob%tlaps (cli_lapse,bsn_prm%tlaps)
         integer :: diag = 0         ! none          |method 1/2: 1 = daily heat exchange diagnostics per channel (channel_temp_diag.txt)
+        integer :: lk_mix = 0       ! none          |Lake temp mixing with river: 0 = No inflow term, 1=inflow mixing (except if plunges) !Only use if lake_evap = 1
       end type water_temperature_data
       type (water_temperature_data) :: w_temp
 
