@@ -54,6 +54,10 @@
       end type aquifer_dynamic
       type (aquifer_dynamic), dimension(:), allocatable :: aqu_om_init
       type (aquifer_dynamic), dimension(:), allocatable :: aqu_d
+      !! channel transmission losses waiting to recharge the aquifer the channel drains (set in ch_rtmusk, used and
+      !! zeroed in aqu_1d_control)   |Jose T 2026
+      real, dimension(:), allocatable :: chseep_flo      !m3   |channel seepage water
+      real, dimension(:), allocatable :: chseep_no3      !kg   |nitrate in the channel seepage
       type (aquifer_dynamic), dimension(:), allocatable :: aqu_m
       type (aquifer_dynamic), dimension(:), allocatable :: aqu_y
       type (aquifer_dynamic), dimension(:), allocatable :: aqu_a

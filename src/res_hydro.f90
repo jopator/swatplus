@@ -134,9 +134,9 @@
               end select
               ht2%flo = ht2%flo + (wbody%flo - b_lo) / d_tbl%act(iac)%const / nstep
               ht2%flo = max(0.,ht2%flo)
-              wbody%flo = max(0.,wbody%flo - ht2%flo)    ! & jga-jj 6-3-2025
-              vol = wbody%flo
-              
+              !! Jose T 2026: removed wbody%flo = max(0.,wbody%flo - ht2%flo) (jga-jj 6-3-2025): res_control subtracts
+              !! ht2%flo from the storage again, so the release (inflow included) was taken out twice and lost
+
             case ("dyrt")
               !! release based on drawdown days + percentage of principal volume
               select case (dtbl_res(id)%act(iac)%file_pointer)
@@ -346,7 +346,8 @@
 
                 !! Determine release target (Condition depends on wether the irrigation demand surpassess environmental flow requirements)
                 if (res_ob(jres)%d_mean > 1.e-6 .and. res_ob(jres)%d_mean >= beta*res_ob(jres)%I_mean) then     ! Jose T 2026: no division by a zero mean demand
-                    target_rel = 0.10*res_ob(jres)%I_mean + 0.9*(d_mon/res_ob(jres)%d_mean)
+                    !! Vanderkelen et al. (2022) Eq. 3; I_m = mean inflow of the last full month (same month as d_mon)   |Jose T 2026
+                    target_rel = 0.1*I_mon + 0.9*res_ob(jres)%I_mean*(d_mon/res_ob(jres)%d_mean)                  ! Jose T 2026: was 0.1*I_mean + 0.9*d_mon/d_mean
 
                 else
                     target_rel = res_ob(jres)%I_mean + d_mon - res_ob(jres)%d_mean

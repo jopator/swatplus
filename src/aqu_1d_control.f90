@@ -69,6 +69,8 @@
 
       !convert from m^3 to mm
       aqu_d(iaq)%rchrg = ob(icmd)%hin%flo / (10. * ob(icmd)%area_ha)
+      !! plus the transmission losses of the channel this aquifer drains to (see ch_rtmusk)   |Jose T 2026
+      aqu_d(iaq)%rchrg = aqu_d(iaq)%rchrg + chseep_flo(iaq) / (10. * ob(icmd)%area_ha)
       
       !rtb salt
       !calculate salt ion concentrations in groundwater, using salt equilibrium chemistry
@@ -125,7 +127,9 @@
       end if
 
       !! compute nitrate recharge into the aquifer
-      aqu_d(iaq)%no3_rchg = ob(icmd)%hin%no3 / ob(icmd)%area_ha
+      aqu_d(iaq)%no3_rchg = (ob(icmd)%hin%no3 + chseep_no3(iaq)) / ob(icmd)%area_ha     !Jose T 2026: + channel seepage nitrate
+      chseep_flo(iaq) = 0.
+      chseep_no3(iaq) = 0.
       aqu_d(iaq)%no3_st = aqu_d(iaq)%no3_st + aqu_d(iaq)%no3_rchg
       aqu_prm(iaq)%rchrgn_prev = aqu_d(iaq)%no3_rchg
       

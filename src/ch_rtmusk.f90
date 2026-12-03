@@ -21,6 +21,7 @@
       use reservoir_data_module
       use water_body_module
       use conditional_module
+      use aquifer_module, only : chseep_flo, chseep_no3, aqu_d, aqu_dat   !Jose T 2026
       
       implicit none
       
@@ -47,6 +48,10 @@
       real :: inflo_rate = 0.   !m^3/s          |inflow rate
       real :: outflo = 0.       !m^3            |outflow water volume
       real :: trans_loss = 0.   !m^3            |transmission losses during day
+      real :: tl = 0.           !m^3            |transmission losses during the time step   |Jose T 2026
+      real :: wpm = 0.          !m              |wetted perimeter for transmission losses   |Jose T 2026
+      real :: tl_no3 = 0.       !kg             |nitrate in the transmission losses during day   |Jose T 2026
+      logical :: gaining = .false.   !         |aquifer below the reach discharges to it: no transmission losses   |Jose T 2026
       real :: evap = 0.         !m^3            |evaporation losses during day
       real :: rto = 0.
       real :: outflo_rate = 0.
@@ -68,6 +73,14 @@
       trav_time = 0.
       flo_dep = 0.
       trans_loss = 0.
+      tl_no3 = 0.
+      !! gaining reach: the aquifer it recharges has its water table at or above the return flow threshold
+      !! (dep_wt <= flo_min, so it discharges to the channel). Only losing reaches lose water to their bed; without
+      !! this the lost water cycled channel -> aquifer -> baseflow -> channel   |Jose T 2026
+      gaining = .false.
+      if (sd_ch(jrch)%aqu_seep > 0) then
+        gaining = aqu_d(sd_ch(jrch)%aqu_seep)%dep_wt <= aqu_dat(sd_ch(jrch)%aqu_seep)%flo_min
+      end if
       evap = 0.
       ch_wat_d(jrch)%evap = 0.
       ch_wat_d(jrch)%seep = 0.
@@ -128,6 +141,21 @@
         inflo_rate = inflo / 86400.
         call rcurv_interp_flo (icha, inflo_rate)
         ch_rcurv(jrch)%in2 = rcurv
+
+        !! transmission losses during the time step, taken before the outflow so they act on all the water passing
+        !! through the reach: bed conductivity x length x wetted perimeter x hours. Wetted perimeter: larger of the
+        !! inflow and the last outflow rating, at most bankfull (no flood plain losses). Was: end-of-day channel
+        !! storage x bankfull width x 24 h, which gave no loss in reaches that empty within the day   |Jose T 2026
+        if (sd_ch(jrch)%chk > 0. .and. tot_stor(jrch)%flo > 1.e-6 .and. .not. gaining) then
+          wpm = Max(rcurv%wet_perim, ch_rcurv(jrch)%out1%wet_perim)
+          wpm = Min(wpm, ch_rcurv(jrch)%elev(2)%wet_perim)
+          tl = sd_ch(jrch)%chk * sd_ch(jrch)%chl * wpm * dthr        !mm/h * km * m * h = m3
+          tl = Min(tl, tot_stor(jrch)%flo)
+          rto = tl / tot_stor(jrch)%flo
+          tl_no3 = tl_no3 + rto * tot_stor(jrch)%no3
+          tot_stor(jrch) = (1. - rto) * tot_stor(jrch)
+          trans_loss = trans_loss + tl
+        end if
         
         !! if no water in channel - skip routing and set rating curves to zero
         if (tot_stor(jrch)%flo < 1.e-6) then
@@ -190,17 +218,13 @@
       end do    ! end of sub-daily loop
       
       !! compute water balance - evap and seep
-      !! calculate transmission losses (seepage)
-      if (ch_stor(jrch)%flo > 1.e-6) then
-        !! mm/hr * km * m * 24. = m3
-        trans_loss = sd_ch(jrch)%chk * sd_ch(jrch)%chl * rcurv%wet_perim * 24.
-        trans_loss = sd_ch(jrch)%chk * sd_ch(jrch)%chl * sd_ch(jrch)%chw * 24.
-        trans_loss = Min(trans_loss, ch_stor(jrch)%flo)
-        !! subtract transmission loses from outflow
-        rto = trans_loss / ch_stor(jrch)%flo
-        ch_stor(jrch) = (1. - rto) * ch_stor(jrch)
-      end if
+      !! transmission losses (seepage) are taken in the time step loop above; they recharge the aquifer that drains to
+      !! this channel (next aquifer call), or leave the model if there is none   |Jose T 2026
       ch_wat_d(ich)%seep = trans_loss
+      if (sd_ch(jrch)%aqu_seep > 0 .and. trans_loss > 0.) then
+        chseep_flo(sd_ch(jrch)%aqu_seep) = chseep_flo(sd_ch(jrch)%aqu_seep) + trans_loss
+        chseep_no3(sd_ch(jrch)%aqu_seep) = chseep_no3(sd_ch(jrch)%aqu_seep) + tl_no3
+      end if
 
       !! calculate evaporation losses
       if (ch_stor(jrch)%flo > 1.e-6) then

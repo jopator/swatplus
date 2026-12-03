@@ -47,7 +47,7 @@
         !!! Non-irrigation
         res_ob(ires)%I_mean               = 0.0
         res_ob(ires)%S_ini                = res_ob(ires)%pvol                                   !Hanasaki capacity = principal volume
-        res_ob(ires)%N_memory             = 5                                                   !For now it will be fixed to 5
+        res_ob(ires)%N_memory             = res_hyd(ires)%n_mem                                 !hydrology.res n_mem (default 5)   |Jose T 2026
         allocate(res_ob(ires)%I_mon_past(12*res_ob(ires)%N_memory))
         res_ob(ires)%I_mon_past           = 0.0                                                 !At the beggining of the simulation this is a 1D array of N*12 zeros
         res_ob(ires)%n_mem_mon            = 0                                                   !No month recorded yet (counts from the operational year, see yr_op)

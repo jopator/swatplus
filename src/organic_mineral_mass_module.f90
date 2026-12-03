@@ -19,7 +19,7 @@
       type organic_mixing_mass           !       |used for each layer in mgt_newtillmix
         type (organic_mass) :: tot       !       |total organic pool
         type (organic_mass) :: surf_rsd  !   |fresh surface residue mixed into layers
-        type (organic_mass), dimension(20) :: rsd   !   |fresh soil residue (max 12 plants) !!! Changed to 20
+        type (organic_mass), dimension(:), allocatable :: rsd   !   |fresh soil residue by plant, sized to mpc in allocate_parms   |Jose T 2026
         !! humus pools for old mineralization model (static carbon)
         type (organic_mass) :: hact      !       |active humus for old mineralization model
         type (organic_mass) :: hsta      !       |stable humus for old mineralization model
