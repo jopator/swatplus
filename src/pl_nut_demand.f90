@@ -52,9 +52,10 @@
 
       j = ihru
       
-      uno3d(ipl) = 0.
+      !! whole arrays: ipl here is stale (npl+1 after the last plant loop) and indexed past the end   |Jose T 2026
+      uno3d = 0.
       uno3d_tot = 0.
-      uapd(ipl) = 0.
+      uapd = 0.
       uapd_tot = 0.
       do ipl = 1, pcom(j)%npl
         idp = pcom(j)%plcur(ipl)%idplt

@@ -75,6 +75,7 @@
       real    :: daily_inflow   = 0.                                          !m3         |Daily inflow from the past day
       real, dimension(:), allocatable :: temp_array                           !           |Temporary to store new values
       real :: daily_demand      = 0.                                          !m3         |Daily irrigation demand
+
       ht1 = ob(icmd)%hin    !! set incoming flow
       ht2 = resz            !! zero outgoing flow, sediment and nutrients
       hcs2 = hin_csz        !! zero outgoing constituents

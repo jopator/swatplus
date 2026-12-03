@@ -9,6 +9,7 @@
       use water_body_module
       use reservoir_module
       use utils
+      use basin_module, only : bsn_prm
 
       implicit none     
       
@@ -54,6 +55,9 @@
       real :: v_vc = 0.
       real :: m_exhaust = 0.
       real :: dur_scale = 0.
+      real :: c_max = 0.            !t/m3           |sediment transport capacity concentration
+      real :: cap_dif = 0.          !t              |transport capacity minus sediment load
+      real :: rto_cap = 0.          !frac           |fraction deposited / fraction of the bed store resuspended
 
       ich = isdch
       iob = sp_ob1%chandeg + jrch - 1
@@ -266,6 +270,39 @@
       rto = bed_ero%flo / ht1%flo
       !ob(icmd)%tsin(:) = (1. - rto) * ob(icmd)%tsin(:)
       !ht1 = ht1 + bed_ero
+      !! sediment transport capacity (SWAT2012 ch_rtsed, Bagnold): c_max = spcon * vel_peak ** spexp (t/m3, vel_peak m/s)
+      !! (parameters.bsn columns 6-7, editor names lin_sed/exp_sed). A load above capacity deposits the excess on the bed
+      !! store (with its organic N and sediment P); below capacity the flow takes back deposited material, only from that
+      !! store (no new bed erosion). bed_ero then reports the resuspension (the bed erosion above is never added to the
+      !! flow). Off when spcon = 0. coswat_nc 2026-12-02, Jose T
+      if (bsn_prm%spcon > 0.) then
+        bed_ero = hz
+        c_max = bsn_prm%spcon * vel ** bsn_prm%spexp
+        cap_dif = c_max * ht1%flo - ht1%sed
+        if (cap_dif < 0.) then
+          rto_cap = Min (1., -cap_dif / Max (ht1%sed, 1.e-9))
+          sd_ch(ich)%bed_sed = sd_ch(ich)%bed_sed + rto_cap * ht1%sed
+          sd_ch(ich)%bed_orgn = sd_ch(ich)%bed_orgn + rto_cap * ht1%orgn
+          sd_ch(ich)%bed_sedp = sd_ch(ich)%bed_sedp + rto_cap * ht1%sedp
+          ch_dep%sed = ch_dep%sed + rto_cap * ht1%sed
+          ch_dep%orgn = ch_dep%orgn + rto_cap * ht1%orgn
+          ch_dep%sedp = ch_dep%sedp + rto_cap * ht1%sedp
+          ht1%sed = (1. - rto_cap) * ht1%sed
+          ht1%orgn = (1. - rto_cap) * ht1%orgn
+          ht1%sedp = (1. - rto_cap) * ht1%sedp
+        else if (sd_ch(ich)%bed_sed > 1.e-9) then
+          rto_cap = Min (1., cap_dif / sd_ch(ich)%bed_sed)
+          bed_ero%sed = rto_cap * sd_ch(ich)%bed_sed
+          bed_ero%orgn = rto_cap * sd_ch(ich)%bed_orgn
+          bed_ero%sedp = rto_cap * sd_ch(ich)%bed_sedp
+          ht1%sed = ht1%sed + bed_ero%sed
+          ht1%orgn = ht1%orgn + bed_ero%orgn
+          ht1%sedp = ht1%sedp + bed_ero%sedp
+          sd_ch(ich)%bed_sed = (1. - rto_cap) * sd_ch(ich)%bed_sed
+          sd_ch(ich)%bed_orgn = (1. - rto_cap) * sd_ch(ich)%bed_orgn
+          sd_ch(ich)%bed_sedp = (1. - rto_cap) * sd_ch(ich)%bed_sedp
+        end if
+      end if
 
       end if        ! inflow>0
 

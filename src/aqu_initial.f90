@@ -8,6 +8,7 @@
       use salt_aquifer !rtb salt
       use cs_module !rtb cs
       use cs_aquifer !rtb cs
+      use sd_channel_module, only : sd_ch   !Jose T 2026
        
       implicit none
       
@@ -20,6 +21,18 @@
       !allocate objects for each aquifer
       allocate (aqu_om_init(sp_ob%aqu))
       allocate (aqu_d(sp_ob%aqu))
+      allocate (chseep_flo(sp_ob%aqu), source = 0.)
+      allocate (chseep_no3(sp_ob%aqu), source = 0.)
+      !! channel transmission losses recharge the aquifer whose first outflow is that channel   |Jose T 2026
+      if (allocated(sd_ch)) then
+        do iaq = 1, sp_ob%aqu
+          iob = sp_ob1%aqu + iaq - 1
+          if (ob(iob)%src_tot < 1) cycle
+          if (ob(iob)%obtyp_out(1) /= "sdc") cycle
+          if (ob(iob)%obtypno_out(1) < 1 .or. ob(iob)%obtypno_out(1) > size(sd_ch)) cycle
+          if (sd_ch(ob(iob)%obtypno_out(1))%aqu_seep == 0) sd_ch(ob(iob)%obtypno_out(1))%aqu_seep = iaq
+        end do
+      end if
       allocate (aqu_dat(sp_ob%aqu))
       allocate (aqu_prm(sp_ob%aqu))
       allocate (aqu_m(sp_ob%aqu))

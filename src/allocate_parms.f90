@@ -12,6 +12,8 @@
       use time_module
       use hydrograph_module
       use constituent_mass_module
+      use plant_data_module, only : pcomdb
+      use organic_mineral_mass_module, only : mix_org, orgz
 
       implicit none
       
@@ -31,7 +33,10 @@
       allocate (ranrns_hru(mhru), source = 0.)
       
       !dimension plant arrays used each day and not saved
+       !! sized to the largest plant community in plant.ini (at least 20): npl is only set from pcomdb
+       !! (plant_init), and a community with more plants than these arrays overruns the heap   |Jose T 2026
        mpc = 20
+       if (allocated(pcomdb)) mpc = max(mpc, maxval(pcomdb(:)%plants_com))
        allocate (uno3d(mpc), source = 0.)
        allocate (uapd(mpc), source = 0.)
        allocate (un2(mpc), source = 0.)
@@ -40,6 +45,7 @@
        allocate (par(mpc), source = 0.)
        allocate (htfac(mpc), source = 0.)
        allocate (epmax(mpc), source = 0.)
+       allocate (mix_org%rsd(mpc), source = orgz)
        epmax = 0.
 
 !!    arrays for plant communities

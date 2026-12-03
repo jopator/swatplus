@@ -180,6 +180,7 @@
         integer :: wallo = 0                !water allocation object number
         integer :: aqu_link = 0             !aquifer the channel is linked to
         integer :: aqu_link_ch = 0          !sequential channel number in the aquifer
+        integer :: aqu_seep = 0             !aquifer recharged by the channel transmission losses (the aquifer draining to this channel; 0 = sink)   |Jose T 2026
         character(len=25) :: region = ""
         integer :: order = 1
         real :: chw = 3.        !m          |channel width
@@ -221,6 +222,9 @@
         real :: hc_erod = 0.    !           |headcut erodibility
         real :: hc_co = 0.      !m/m        |proportionality coefficient for head cut
         real :: hc_len = 0.     !m          |length of head cut
+        real :: bed_sed = 0.    !t          |sediment deposited on the bed by the transport capacity, resuspendable   |Jose T 2026
+        real :: bed_orgn = 0.   !kg         |organic N deposited with it
+        real :: bed_sedp = 0.   !kg         |sediment P deposited with it
         real :: in1_vol = 0.    !m3         |inflow during previous time step for Muskingum
         real :: out1_vol = 0.   !m3         |outflow during previous time step for Muskingum
         real :: stor_dis_01bf = 0.      !hr         |storage time constant at 0.1*bankfull
