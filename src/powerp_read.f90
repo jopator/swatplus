@@ -2,6 +2,7 @@ subroutine powerp_read
 
     use hydrograph_module, only : w_temp, sp_ob
     use powerplant_module
+    use basin_module, only : bsn_cc
 
     implicit none
 
@@ -125,6 +126,10 @@ subroutine powerp_read
         enddo
         write(9003,'(a,i0,a,i0,a,i0,a)') "Power plants read: ",pp_num," on ",n_ch_pp," channels and ",n_res_pp," reservoirs."
         write(*,'(a,i0,a,i0,a,i0,a)') "Power plants read: ",pp_num," on ",n_ch_pp," channels and ",n_res_pp," reservoirs."
+        if (n_res_pp > 0 .and. bsn_cc%lake_evap /= 1) then
+            write (*,*) "Warning: reservoir power plants are ignored (lake_evap /= 1, no air2water lake temperature)"
+            write (9003,*) "Warning: reservoir power plants are ignored (lake_evap /= 1, no air2water lake temperature)"
+        end if
         close (105)
     endif
 
