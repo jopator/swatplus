@@ -7,7 +7,7 @@
       use hru_module, only : cbodu, chl_a, clayld, doxq, hhsurfq, hru, ihru, lagyld, latq, qp_cms, percn, qday,  &
          sagyld, sanyld, silyld, sedminpa, sedminps, sedorgn, sedorgp, sepbtm, surqno3, surqsolp, tileno3,     &
          sedyld, latno3, qtile, tconc, satexq_chan, surqsalt, latqsalt, tilesalt, percsalt, urbqsalt,          & !rtb salt
-         snomlt, wetqsalt,                                                                                     &
+         snomlt, wetqsalt, precip_eff,                                                                         &
          surqcs, latqcs, tilecs, perccs, sedmcs, urbqcs, wetqcs !rtb cs
       use hydrograph_module
       use basin_module
@@ -16,7 +16,7 @@
       use output_landscape_module
       use output_ls_pesticide_module
       use climate_module
-      
+
       implicit none
       
       external :: flow_hyd_ru_hru
@@ -37,7 +37,11 @@
       integer :: day_next = 0        !none          |counter
       integer :: tinc = 0            !none          |
       integer :: inext_step = 0
-      
+      integer :: iwst_h = 0          !none          |weather station of the hru
+      real :: t_lag = 0.             !deg C         |lagged air temperature T_air,lag (>= tw_min)
+      real :: t_run = 0.             !deg C         |rain runoff, lateral, tile and percolation temperature
+      real :: sno_fr = 0.            !none          |snowmelt fraction of the effective precipitation
+
       j = ihru
       cnv_m3 = hru(j)%area_ha * 10.
       cnv_kg = hru(j)%area_ha
@@ -148,6 +152,7 @@
       end do
       
       !water temperature calculations
+      if (w_temp%method == 0) then
       !percolate temperature
       ob(icmd)%hd(2)%temp = w_temp%sur_lat
       !surface runoff temperature
@@ -160,6 +165,23 @@
       ob(icmd)%hd(4)%temp = w_temp%sur_lat
       !tile flow temperature
       ob(icmd)%hd(5)%temp = w_temp%sur_lat
+      else
+        !! Ficklin et al. (2012) Eq. 2 by component (mixed flow weighted into hd(1) below)   |Jose T 2026
+        !! rain runoff, lateral, tile flow and percolation at lambda * T_air,lag (T_air,lag <= 0 set to tw_min)
+        !! with w_temp%lapse = 1 the station air temperature is corrected to the hru elevation (ob%tlaps)
+        iwst_h = ob(icmd)%wst
+        t_lag = wst(iwst_h)%airlag_avg
+        if (w_temp%lapse == 1) t_lag = t_lag + ob(icmd)%tlaps
+        t_lag = max(w_temp%tw_min, t_lag)
+        t_run = max(w_temp%tw_min, w_temp%sur_lat * t_lag)
+        ob(icmd)%hd(2)%temp = t_run
+        ob(icmd)%hd(4)%temp = t_run
+        ob(icmd)%hd(5)%temp = t_run
+        !! surface runoff: snowmelt share of the effective precipitation at T_snow (sno_mlt), rest at t_run
+        sno_fr = 0.
+        if (precip_eff > 1.e-6) sno_fr = max(0., min(1., snomlt / precip_eff))
+        ob(icmd)%hd(3)%temp = sno_fr * w_temp%sno_mlt + (1. - sno_fr) * t_run
+      end if
       do isalt = 1, cs_db%num_salts !rtb salt
         obcs(icmd)%hd(5)%salt(isalt) = tilesalt(j,isalt) * cnv_kg !kg of each salt ion
       enddo

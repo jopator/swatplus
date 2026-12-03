@@ -345,8 +345,8 @@
                 er = res_ob(jres)%S_ini/(alpha*smax)
 
                 !! Determine release target (Condition depends on wether the irrigation demand surpassess environmental flow requirements)
+                !! Vanderkelen et al. (2022) Eq. 3; I_m = mean inflow of the last full month (same month as d_mon)   |Jose T 2026
                 if (res_ob(jres)%d_mean > 1.e-6 .and. res_ob(jres)%d_mean >= beta*res_ob(jres)%I_mean) then     ! Jose T 2026: no division by a zero mean demand
-                    !! Vanderkelen et al. (2022) Eq. 3; I_m = mean inflow of the last full month (same month as d_mon)   |Jose T 2026
                     target_rel = 0.1*I_mon + 0.9*res_ob(jres)%I_mean*(d_mon/res_ob(jres)%d_mean)                  ! Jose T 2026: was 0.1*I_mean + 0.9*d_mon/d_mean
 
                 else

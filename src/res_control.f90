@@ -9,8 +9,11 @@
       use conditional_module
       use water_body_module
       use constituent_mass_module  !! added nbs
-      
+      use powerplant_module, only : res_pp     !! only res_pp: the local pp (air2water term) would clash with the plant array pp
+
       implicit none
+
+      external :: powerp_heat
 
       integer :: ii = 0               !none          |counter
       integer :: jres                 !none          |reservoir number
@@ -55,6 +58,15 @@
       real :: ea_mm = 0.                               !mm/d          |evaporation component due to wind
       real :: evap_mm = 0.                             !mm/d          |lake evaporation
       integer :: it = 0                                !              |iteration counter
+      real :: k_in = 0.                                !1/d           |inflow exchange rate (Lake temperature)
+      real :: v_mix = 0.                               !m3            |volume the inflow mixes into (Lake temperature)
+      real :: h_wb = 0.                                !m             |depth of the wave base in lakes
+      real :: s_pp = 0.                                !degC/d        |total lake powerplant heating
+      integer :: k = 0                                 !              |plant counter on the lake
+      integer :: ipp = 0                               !              |plant index in pp
+      real :: t_pp = 0.                                !degC          |intake temperature seen by each plant
+      real :: q_pp = 0.                                !m3/s          |flow available to the plant (withdrawal limit)
+      real :: dt_pp = 0.                               !degC/d        |warming by one plant
 
       integer :: dom            = 0                                           !           |Day of month
       integer :: mon            = 0                                           !           |Month of year
@@ -95,6 +107,7 @@
         !! (replaces irrig_track_b, a saved variable shared by all reservoirs that repeated old demands every day)
         daily_demand = res_ob(jres)%d_irrig_day
         res_ob(jres)%d_irrig_day = 0.
+        res_ob(jres)%irr_dmd = daily_demand                                                         ! output (reservoir_*.txt irr_dmd)
 
         !! Store values in daily inflow array for the month and reset if month has ended
         if (dom == 1) then
@@ -199,8 +212,43 @@
           end if
           pp = res_ob(jres)%a2w(1) + res_ob(jres)%a2w(2) * res_ob(jres)%ta_prev - res_ob(jres)%a2w(3) * tw0          &
                + res_ob(jres)%a2w(5) * cos(pi2 * (t0 - res_ob(jres)%a2w(6)))
+          
+          !! volume of the surface layer that inflow and plant heat mix into
+          v_mix = 0.
+          if (res_wat_d(jres)%area_ha > 1.e-6) then
+            area_km2 = res_wat_d(jres)%area_ha / 100.
+            if (tw0 < res_ob(jres)%th) then
+              v_mix = res(jres)%flo                                    !mixed lake
+            else
+              h_wb = 45.7 * sqrt(area_km2) / (21.4 + sqrt(area_km2))   !stratified: down to the wave base
+              v_mix = min(res(jres)%flo, res_wat_d(jres)%area_ha * 10000. * h_wb)
+            end if
+          end if
+
+          k_in = 0.
+          if (w_temp%lk_mix == 1 .and. ht1%flo > 0. .and. tw0 > 0. .and. v_mix > 1.e-6) then
+            if (abs(ht1%temp - 4.) >= abs(tw0 - 4.) .or. tw0 < res_ob(jres)%th) then !inflow lighter or lake mixed
+              k_in = ht1%flo / v_mix
+            end if
+          end if
+
+          s_pp = 0.
+          if (res_pp(jres)%num > 0) then
+            t_pp = tw0                         ! intake = yesterday's LSWT (explicit)
+            q_pp = v_mix / 86400.              ! no withdrawal limit from flow in a lake
+            do k = 1, res_pp(jres)%num
+              ipp = res_pp(jres)%ipp(k)
+              call powerp_heat(ipp, t_pp, q_pp, v_mix, dt_pp)
+              t_pp = t_pp + dt_pp              ! the next plant sees the warmer water
+              s_pp = s_pp + dt_pp              ! total source, degC/d
+            end do
+          end if
+
+          ! Final water temperature value
           tw1 = (2. * dd * tw0 + pp + res_ob(jres)%a2w(1) + res_ob(jres)%a2w(2) * ta_d                               &
-               + res_ob(jres)%a2w(5) * cos(pi2 * (t1 - res_ob(jres)%a2w(6)))) / (2. * dd + res_ob(jres)%a2w(3))
+               + res_ob(jres)%a2w(5) * cos(pi2 * (t1 - res_ob(jres)%a2w(6))) + 2.* dd * k_in * ht1%temp + 2.*dd*s_pp) &
+               / (2. * dd + res_ob(jres)%a2w(3) + 2.* dd * k_in)
+
           res_ob(jres)%tw = max(tw1, 0.)
           res_ob(jres)%th = max(4., min(res_ob(jres)%th, res_ob(jres)%tw))
           res_ob(jres)%ta_prev = ta_d
@@ -322,6 +370,14 @@
           obcs(icmd)%hd(1)%cs = hcs2%cs
         endif
         
+        !! outflow temperature, stream temperature method 1   |Jose T 2026
+        !! lake_evap = 1: air2water surface temperature tw (storage set to tw too)
+        !! else: temperature of the stored water, mixed volume weighted with the inflow (res = res + ht1 above)
+        if (w_temp%method > 0) then
+          if (bsn_cc%lake_evap == 1) res(jres)%temp = max(w_temp%tw_min, res_ob(jres)%tw)
+          ht2%temp = max(w_temp%tw_min, res(jres)%temp)
+        end if
+
         !! set values for outflow variables
         ob(icmd)%hd(1) = ht2
         if (cs_db%num_tot > 0) then

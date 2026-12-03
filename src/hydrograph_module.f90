@@ -286,11 +286,28 @@
       type water_temperature_data
         character(len=16) :: name = ""
         real :: sno_mlt = 1.        ! none          |coefficient influencing snowmelt temperature contributions
+                                    ! deg C         |method 1/2: snowmelt temperature T_snow (Ficklin et al. 2012: 0.1)
         real :: gw = .97            ! none          |coefficient influencing groundwater temperature contributions
+                                    ! deg C         |method 1/2: groundwater temperature above the mean annual air
+                                    !               |  temperature of the forcing (wst%tair_an), T_gw = tair_an + gw
+                                    !               |  (Ficklin et al. 2012: 1-2 C)
         real :: sur_lat = 1.        ! none          |coefficient influencing surface and lateral flow temperature contributions
+                                    !               |method 1/2: lambda, runoff temperature = lambda * T_air,lag
         integer :: airlag_d = 6     ! days          |average air temperature lag
-        real :: hex_coef1 = .67     ! 1/hour        |heat transfer coefficient 1
-        real :: hex_coef2 = 1.16    ! 1/hour        |heat transfer coefficient 2
+        real :: hex_coef1 = .67     ! none          |Heat exchange scale coefficient (method 2) - Edinger et al. (1974)
+        real :: hex_coef2 = 1.16    ! 1/hour        |heat transfer coefficient 2 (not used)
+        
+        !! stream temperature model (Ficklin et al. 2012)           |Jose T 2026
+        integer :: method = 0       ! none          |0 = linear 5 + 0.75 T_air, clipped at 0 C (Stefan and Preud'homme 1993)
+                                    !               |1 = Ficklin et al. (2012): mixing + air-water exchange
+                                    !               |2 = Method 1 modified with exponential relaxation that includes depth
+
+        real :: k_fick = 0.1        ! 1/hour        |method 1: bulk heat transfer coefficient K (0-1)
+        real :: eps_fick = 0.       ! deg C         |method 1/2: air temperature addition when T_air <= 0
+        real :: tw_min = 0.1        ! deg C         |method 1/2: minimum water temperature
+        integer :: lapse = 0        ! none          |method 1/2: 1 = air temperature of channels, hrus and aquifers corrected to the object elevation with ob%tlaps (cli_lapse,bsn_prm%tlaps)
+        integer :: diag = 0         ! none          |method 1/2: 1 = daily heat exchange diagnostics per channel (channel_temp_diag.txt)
+        integer :: lk_mix = 0       ! none          |Lake temp mixing with river: 0 = No inflow term, 1=inflow mixing (except if plunges) !Only use if lake_evap = 1
       end type water_temperature_data
       type (water_temperature_data) :: w_temp
 
@@ -1573,7 +1590,7 @@
           hyd3%grv = 0.
         end if
         if (hyd1%flo + hyd2%flo > 1.e-6) then
-          hyd3%temp = (hyd1%flo * hyd2%temp + hyd2%flo + hyd2%temp) / (hyd1%flo + hyd2%flo)
+          hyd3%temp = (hyd1%flo * hyd1%temp + hyd2%flo * hyd2%temp) / (hyd1%flo + hyd2%flo)   !! flow weighted   |Jose T 2026
         else
           hyd3%temp = 0.
         end if

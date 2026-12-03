@@ -12,8 +12,11 @@
       use res_cs_module
       
       implicit none
-      
+
+      external :: temp_init_linear
+
       integer :: ires = 0    !none          |counter
+      real :: t0_res = 0.    !deg C         |initial water temperature (method 1)   |Jose T 2026
       real :: lnvol = 0.     !              |
       real :: resdif = 0.    !              |
       real :: stage = 0.     !m             |water level above lake bottom (GLOBathy)
@@ -149,7 +152,13 @@
           init = res_init(i)%org_min
           res(ires) = om_init_water(init)
           call res_convert_mass (res(ires), res_ob(ires)%pvol)
-        
+          !! stream temperature method 1: initial storage temperature from the linear relation and the
+          !! start-month air temperature (om_water.ini tmp is not used)   |Jose T 2026
+          if (w_temp%method > 0) then
+            call temp_init_linear (ob(res_ob(ires)%ob)%wst, t0_res)
+            res(ires)%temp = t0_res
+          end if
+
           !! set initial reservoir org-min to reset for soft calibration
           res_om_init(ires) = res(ires)
 

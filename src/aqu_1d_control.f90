@@ -3,7 +3,7 @@
       use aquifer_module
       use time_module
       use hydrograph_module
-      use climate_module, only : wst
+      use climate_module, only : wst, wgn_pms
       use maximum_data_module
       use constituent_mass_module
       use pesticide_data_module
@@ -18,6 +18,7 @@
       external :: cs_rctn_aqu, cs_sorb_aqu, salt_chem_aqu
       
       integer :: iaq = 0        !none       |counter
+      real :: t_lps = 0.        !deg C      |elevation correction of the air temperature   |Jose T 2026
       integer :: iaqdb = 0      !           |
       integer :: icha = 0       !           |
       integer :: iob_out = 0    !           !object type out
@@ -261,7 +262,17 @@
       ob(icmd)%hd(1)%solp = aqu_d(iaq)%minp
       
       !! temperature of aquifer flow
-      ob(icmd)%hd(1)%temp = w_temp%gw
+      if (w_temp%method == 0) then
+        ob(icmd)%hd(1)%temp = w_temp%gw
+      else
+        !! T_gw = mean annual air temperature + gw (Ficklin et al. 2012: 1-2 C above)   |Jose T 2026
+        !! mean annual air temperature = running annual mean of the forcing at the station (wst%tair_an,
+        !! climate_control; was the weather generator tmp_an, which differs from the forcing by 1-2.5 C and
+        !! refers to the wgn elevation); with w_temp%lapse = 1 corrected to the aquifer elevation (ob%tlaps)
+        t_lps = 0.
+        if (w_temp%lapse == 1) t_lps = ob(icmd)%tlaps
+        ob(icmd)%hd(1)%temp = max(w_temp%tw_min, wst(ob(icmd)%wst)%tair_an + t_lps + w_temp%gw)
+      end if
 
       !! compute fraction of flow to each channel in the aquifer
       !! if connected to aquifer - add flow

@@ -4,6 +4,17 @@
 
       integer :: maxint = 0                       !number of intervals in hydrograph for degradation
       real :: wtemp = 0.                        !stream water temperature C
+      !! water temperature per channel for output (wtemp is overwritten by every channel)   |Jose T 2026
+      type channel_water_temperature
+        real :: d = 0.                          !deg C      |daily water temperature
+        real :: m = 0.                          !deg C      |sum of daily values in the month
+        real :: y = 0.                          !deg C      |sum of daily values in the year
+        real :: a = 0.                          !deg C      |sum of daily values in the printed years
+        real :: nm = 0.                         !days       |number of days summed in m
+        real :: ny = 0.                         !days       |number of days summed in y
+        real :: na = 0.                         !days       |number of days summed in a
+      end type channel_water_temperature
+      type (channel_water_temperature), dimension(:), allocatable :: ch_wtmp
       real :: peakrate = 0.
       real :: sed_reduc_t = 0.
       real :: no3_reduc_kg = 0.

@@ -60,6 +60,10 @@
         real :: tw_m = 0.                                           !deg C  |sum of daily tw for monthly output
         real :: tw_y = 0.                                           !deg C  |sum of monthly mean tw for yearly output
         real :: tw_a = 0.                                           !deg C  |sum of yearly mean tw for average annual output
+        real :: irr_dmd = 0.                                        !m3/d   |irrigation demand of the day used by the release (output)   |Jose T 2026
+        real :: irr_dmd_m = 0.                                      !m3/d   |sum of daily irr_dmd for monthly output
+        real :: irr_dmd_y = 0.                                      !m3/d   |sum of monthly mean irr_dmd for yearly output
+        real :: irr_dmd_a = 0.                                      !m3/d   |sum of yearly mean irr_dmd for average annual output
       end type reservoir
       type (reservoir), dimension(:),allocatable :: res_ob
       

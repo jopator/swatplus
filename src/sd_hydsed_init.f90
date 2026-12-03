@@ -11,7 +11,8 @@
       
       implicit none      
       
-      external :: rcurv_interp_dep, sd_rating_curve, qman
+      external :: rcurv_interp_dep, sd_rating_curve, qman, temp_init_linear
+      real :: t0_ch = 0.                !deg C        |initial water temperature (method 1)   |Jose T 2026
 
       real :: kh = 0.
       integer :: idb = 0                !             |
@@ -240,6 +241,14 @@
             ch_stor(ich) = rto * tot_stor(ich)
             rto1 = 1. - rto
             fp_stor(ich) = rto1 * tot_stor(ich)
+          end if
+          !! stream temperature method 1: initial temperature from the linear relation and the start-month
+          !! air temperature (om_water.ini tmp is not used)   |Jose T 2026
+          if (w_temp%method > 0) then
+            call temp_init_linear (ob(iob)%wst, t0_ch)
+            tot_stor(ich)%temp = t0_ch
+            ch_stor(ich)%temp = t0_ch
+            fp_stor(ich)%temp = t0_ch
           end if
         else
           ch_stor(ich) = hz
