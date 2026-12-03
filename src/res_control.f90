@@ -9,7 +9,7 @@
       use conditional_module
       use water_body_module
       use constituent_mass_module  !! added nbs
-      use powerplant_module
+      use powerplant_module, only : res_pp     !! only res_pp: the local pp (air2water term) would clash with the plant array pp
 
       implicit none
 
