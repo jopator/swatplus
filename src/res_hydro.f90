@@ -34,10 +34,10 @@
       real :: res_h = 0.           !m         |water depth
       real :: demand = 0.          !m3        |irrigation demand by hru or wro
       real :: wsa1 = 0.            !m2        |water surface area 
-      real :: qout = 0.                !m3        |weir discharge during short time step
-      real :: hgt = 0.                 !m         |height of bottom of weir above bottom of impoundment
-      real :: hgt_above = 0.      !m         |height of water above the above bottom of weir
-      real :: sto_max = 0.             !m3        |maximum storage volume at the bank top
+      real :: qout = 0.            !m3        |weir discharge during short time step
+      real :: hgt = 0.             !m         |height of bottom of weir above bottom of impoundment
+      real :: hgt_above = 0.       !m         |height of water above the above bottom of weir
+      real :: sto_max = 0.         !m3        |maximum storage volume at the bank top
 
 
       !! Jose T 2025 |  Doell method
@@ -47,27 +47,35 @@
       real :: kr                = 0.                                          !1/d        |Release coefficient
       real :: alpha             = 0.                                          !none       |Exponent
 
-      !! Jose T 2025 |  Hanazaki method
+      !! Jose T 2025 |  Hanazaki scheme
       real :: er                = 1.00                                        !           |Release rate
       real :: I_mon             = 0.00                                        !m3         |Monthly inflow
       real :: d_mon             = 0.00                                        !m3         |Monthly demand
       real :: beta              = 0.10                                        !none       |Environmental flow req coefficient
       real :: target_rel        = 0.                                          !m3         |Target release
       real :: c_thr             = 0.5                                         !none       |Capacity ratio threshold (0.5 in Hanasaki 2006; from dtl fp)
+      integer :: n_fill         = 0                                           !month      |Number of months stored in memory so far
+      integer :: i_first        = 0                                           !none       |Monthly storage memory array index
 
-
-      !! Jose T 2025 |  HYPE model for HP method
-      real :: pi                = 3.14159265358979323846                      !Pi :)
+      !! Jose T 2025 |  HYPE scheme for Hydropower release
+      real :: pi                = 3.14159265358979323846                      !Pi
       real :: a_amp             = 0.                                          !none       |Amplitude of the sine function
-      real :: b_phase           = 0.                                          !none       |Phase of the sine function
+      real :: b_phase           = 0.                                          !days       |Phase of the sine function
       real :: s_min_hype        = 0.                                          !m3         |Storage at turbine intake (no release below this)
       real :: s_lim_hype        = 0.                                          !m3         |Storage at which energy production starts being limited (below 'desired' hydraulic head for turbines)
       real :: F_sin             = 0.                                          !none       |Seasonal demand factor
-      real :: F_lin             = 0.                                           !none       |Storage limiting factor
+      real :: F_lin             = 0.                                          !none       |Storage limiting factor
 
       integer :: dom            = 0                                           !           |Day of month
       integer :: mon            = 0                                           !           |Month of year
       integer :: end_of_mo      = 0                                           !           |End of month flag
+      
+      !! Jose T 2026 | Flood control scheme
+      real :: w_fl      = 0.                                                  !none       |filled share of the flood zone
+      real :: q_base    = 0.                                                  !m3         |release before flood rule
+      real :: t_dd      = 0.                                                  !days       |drawdown time
+      real :: k_fl      = 0.                                                  !none       |flood shared passed
+
 
       dom          = time%day_mo
       mon          = time%mo
@@ -254,135 +262,170 @@
               ht2%flo = max(0.,ht2%flo)
 
             case ("natlake")
-                !! Jose T | release as natural lake based on Doell (2003) formilation
+              !! Jose T | release as natural lake based on Doell (2003) formilation
 
-                so    = dtbl_res(id)%act(iac)%const * pvol_m3                                   ! Inactive storage (% of Pvol)
-                smax  = pvol_m3                                                                 ! Max lake storage coefficient (% of Pvol) - defined on dtl
-                sto   = vol - so                                                                ! Current effective storage
-                kr    = dtbl_res(id)%act(iac)%const2                                            ! 0.01 ! 1/d  Release coefficient
-                alpha = 1.50                                                                    ! Exponent
+              so    = dtbl_res(id)%act(iac)%const * pvol_m3                                   ! Inactive storage (% of Pvol)
+              smax  = pvol_m3                                                                 ! Max lake storage coefficient (% of Pvol) - defined on dtl
+              sto   = vol - so                                                                ! Current effective storage
+              kr    = dtbl_res(id)%act(iac)%const2                                            ! 0.01 ! 1/d  Release coefficient
+              alpha = 1.50                                                                    ! Exponent
 
-                ht2%flo = ht2%flo + ((sto/(smax - so)) ** alpha) * sto * kr
+              ht2%flo = ht2%flo + ((sto/(smax - so)) ** alpha) * sto * kr
 
             case ("nonirr-h06")
-                !! Jose T | Time-variant parametric scheme [h06] (Hanazaki et al. 2006) for non-irrigation reservoirs
-                !! release as non-irrigation reservoir
-                smax                 = pvol_m3                                                        ! Hanasaki capacity = principal volume (evol only sets the full-inflow release level)
-                alpha                = dtbl_res(id)%act(iac)%const
-                I_mon                = res_ob(jres)%I_mon_past(12*(res_ob(jres)%N_memory))            ! m3/day
-                res_ob(jres)%I_mean  = sum(res_ob(jres)%I_mon_past)/size(res_ob(jres)%I_mon_past)     ! Long term mean inflow from rolling window (m3/day)
+              !! Jose T | Time-variant parametric scheme [h06] (Hanazaki et al. 2006) for non-irrigation reservoirs
+              !! release as non-irrigation reservoir
+              smax    = evol_m3                                                        ! Hanasaki max = evol
+              alpha   = dtbl_res(id)%act(iac)%const
+              I_mon   = res_ob(jres)%I_mon_past(12*(res_ob(jres)%N_memory))            ! m3/day
+              n_fill  = res_ob(jres)%n_mem_mon
+              i_first = 12*res_ob(jres)%N_memory - n_fill + 1                          !Rolling window's first index
 
-                if (res_ob(jres)%I_mean > 1.e-6) then                                                     ! Jose T 2026: no division by a zero mean inflow
+              if (n_fill>0) then
+                !  Long term mean inflow from rolling window (m3/day)
+                res_ob(jres)%I_mean = sum(res_ob(jres)%I_mon_past(i_first:12*res_ob(jres)%N_memory)) / n_fill !Takes what's available if sim < n memory
+              else
+                res_ob(jres)%I_mean = 0.
+              end if
 
-                    res_ob(jres)%c_ratio = smax/(res_ob(jres)%I_mean*365.25)                              ! Update capacity ratio
+              if (res_ob(jres)%I_mean > 1.e-6) then                                                 ! Jose T 2026: no division by a zero mean inflow
 
-                else
+                  res_ob(jres)%c_ratio = smax/(res_ob(jres)%I_mean*365.25)                          ! Update capacity ratio
 
-                    res_ob(jres)%c_ratio = 1.e6                                                           ! No inflow: storage based release only
+              else
 
-                end if
+                  res_ob(jres)%c_ratio = 1.e6                                                        ! No inflow: storage based release only
 
-                !! Verify if new operational year is starting
-                if (dom == 1) then                                                                    ! This update only occurs at the beginning of the month
-                    if (I_mon<res_ob(jres)%I_mean) then
-                        res_ob(jres)%S_ini = vol                                                      ! Current storage is now S_ini
-                    end if
+              end if
 
-                    !! If storage getting close to pvol, update S_ini to increase release rate (Not in the original method)
-                    if (vol > pvol_m3) then
-                        res_ob(jres)%S_ini = vol
-                    end if
+              !! Verify if new operational year is starting
+              if (dom == 1) then                                                                    ! This update only occurs at the beginning of the month
+                  if (I_mon<res_ob(jres)%I_mean) then
+                      res_ob(jres)%S_ini = vol                                                      ! Current storage is now S_ini
+                  end if
+              end if
 
-                end if
+              !! Update release rate
+              er = res_ob(jres)%S_ini/(alpha*smax)
 
-                !! Update release rate
-                er = res_ob(jres)%S_ini/(alpha*smax)
+              !! Define release target
+              target_rel =  res_ob(jres)%I_mean
 
-                !! Define release target
-                target_rel =  res_ob(jres)%I_mean
+              !! Capacity ratio threshold (0.5 in Hanasaki et al. 2006), optionally set in the dtl action file pointer
+              c_thr = 0.5
+              if (dtbl_res(id)%act(iac)%file_pointer /= "null" .and. dtbl_res(id)%act(iac)%file_pointer /= "") then
+                  read (dtbl_res(id)%act(iac)%file_pointer, *) c_thr
+              end if
 
-                !! Capacity ratio threshold (0.5 in Hanasaki et al. 2006), optionally set in the dtl action file pointer
-                c_thr = 0.5
-                if (dtbl_res(id)%act(iac)%file_pointer /= "null" .and. dtbl_res(id)%act(iac)%file_pointer /= "") then
-                    read (dtbl_res(id)%act(iac)%file_pointer, *) c_thr
-                end if
-
-                !! Calculate release
-                if (res_ob(jres)%c_ratio >= c_thr) then
-                    ht2%flo = ht2%flo + er * target_rel
-                else
-                    !! Hanasaki et al. (2006) use the inflow of the current month: daily equivalent = today's inflow
-                    ht2%flo = ht2%flo + er*target_rel*(res_ob(jres)%c_ratio/c_thr)**2 + (1-(res_ob(jres)%c_ratio/c_thr)**2)*ht1%flo
-                end if
+              !! Calculate release
+              if (res_ob(jres)%c_ratio >= c_thr) then
+                  ht2%flo = ht2%flo + er * target_rel
+              else
+                  !! Hanasaki et al. (2006) use the inflow of the current month: daily equivalent = today's inflow
+                  ht2%flo = ht2%flo + er*target_rel*(res_ob(jres)%c_ratio/c_thr)**2 + (1-(res_ob(jres)%c_ratio/c_thr)**2)*ht1%flo
+              end if
 
             case ("irr-h06")
-                !! Jose T | Time-variant parametric scheme (Hanazaki et al. 2006) for irrigation reservoirs
-                !! release as irrigation reservoir
-                smax                 = pvol_m3                                                        ! Hanasaki capacity = principal volume (evol only sets the full-inflow release level)
-                alpha                = dtbl_res(id)%act(iac)%const
-                beta                 = dtbl_res(id)%act(iac)%const2
-                I_mon                = res_ob(jres)%I_mon_past(12*(res_ob(jres)%N_memory))                ! m3/day
-                d_mon                = res_ob(jres)%d_mon_past(12*(res_ob(jres)%N_memory))                ! m3/day
-                res_ob(jres)%I_mean  = sum(res_ob(jres)%I_mon_past)/size(res_ob(jres)%I_mon_past)         ! Long term mean inflow from rolling window (m3/day)
-                res_ob(jres)%d_mean  = sum(res_ob(jres)%d_mon_past)/size(res_ob(jres)%d_mon_past)         ! Long term mean demand from rolling window (m3/day)
-                if (res_ob(jres)%I_mean > 1.e-6) then                                                     ! Jose T 2026: no division by a zero mean inflow
-                    res_ob(jres)%c_ratio = smax/(res_ob(jres)%I_mean*365.25)                              ! Update capacity ratio
-                else
-                    res_ob(jres)%c_ratio = 1.e6                                                           ! No inflow: storage based release only
-                end if
-                !! Verify if new operational year is starting
-                if (dom == 1) then                                                                        ! This update only occurs at the beginning of the month
-                    if (I_mon<res_ob(jres)%I_mean) then
-                        res_ob(jres)%S_ini = vol                                                          ! Current storage is now S_ini
-                    end if
-                    !! If storage getting close to pvol, update S_ini to increase release rate (Not in the original method)
-                    if (vol > pvol_m3) then
-                        res_ob(jres)%S_ini = vol
-                    end if
-                end if
+              !! Jose T | Time-variant parametric scheme (Hanazaki et al. 2006) for irrigation reservoirs
+              !! release as irrigation reservoir
+              smax    = evol_m3                                                            ! Hanasaki max = evol
+              alpha   = dtbl_res(id)%act(iac)%const
+              beta    = dtbl_res(id)%act(iac)%const2
+              I_mon   = res_ob(jres)%I_mon_past(12*(res_ob(jres)%N_memory))                ! m3/day
+              d_mon   = res_ob(jres)%d_mon_past(12*(res_ob(jres)%N_memory))                ! m3/day
+              n_fill  = res_ob(jres)%n_mem_mon
+              i_first = 12*res_ob(jres)%N_memory - n_fill + 1                              !Rolling window's first index
 
-                !! Update release rate
-                er = res_ob(jres)%S_ini/(alpha*smax)
+              if (n_fill>0) then
+                res_ob(jres)%I_mean = sum(res_ob(jres)%I_mon_past(i_first:12*res_ob(jres)%N_memory)) / n_fill        ! Long term mean inflow from rolling window (m3/day)
+                res_ob(jres)%d_mean = sum(res_ob(jres)%d_mon_past(i_first:12*res_ob(jres)%N_memory)) / n_fill        ! Long term mean demand from rolling window (m3/day)
+              else
+                res_ob(jres)%I_mean  = 0.
+                res_ob(jres)%d_mean  = 0.
+              end if
 
-                !! Determine release target (Condition depends on wether the irrigation demand surpassess environmental flow requirements)
-                !! Vanderkelen et al. (2022) Eq. 3; I_m = mean inflow of the last full month (same month as d_mon)   |Jose T 2026
-                if (res_ob(jres)%d_mean > 1.e-6 .and. res_ob(jres)%d_mean >= beta*res_ob(jres)%I_mean) then     ! Jose T 2026: no division by a zero mean demand
-                    target_rel = 0.1*I_mon + 0.9*res_ob(jres)%I_mean*(d_mon/res_ob(jres)%d_mean)                  ! Jose T 2026: was 0.1*I_mean + 0.9*d_mon/d_mean
+              if (res_ob(jres)%I_mean > 1.e-6) then                                                     ! Jose T 2026: no division by a zero mean inflow
+                  res_ob(jres)%c_ratio = smax/(res_ob(jres)%I_mean*365.25)                              ! Update capacity ratio
+              else
+                  res_ob(jres)%c_ratio = 1.e6                                                           ! No inflow: storage based release only
+              end if
 
-                else
-                    target_rel = res_ob(jres)%I_mean + d_mon - res_ob(jres)%d_mean
+              !! Verify if new operational year is starting
+              if (dom == 1) then                                                                        ! This update only occurs at the beginning of the month
+                  if (I_mon<res_ob(jres)%I_mean) then
+                      res_ob(jres)%S_ini = vol                                                          ! Current storage is now S_ini
+                  end if
+              end if
 
-                end if
+              !! Update release rate
+              er = res_ob(jres)%S_ini/(alpha*smax)
 
-                !! Capacity ratio threshold (0.5 in Hanasaki et al. 2006), optionally set in the dtl action file pointer
-                c_thr = 0.5
-                if (dtbl_res(id)%act(iac)%file_pointer /= "null" .and. dtbl_res(id)%act(iac)%file_pointer /= "") then
-                    read (dtbl_res(id)%act(iac)%file_pointer, *) c_thr
-                end if
+              !! Determine release target (Condition depends on wether the irrigation demand surpassess environmental flow requirements)
+              !! Vanderkelen et al. (2022) Eq. 3; I_m = mean inflow of the last full month (same month as d_mon)   |Jose T 2026
+              if (res_ob(jres)%d_mean > 1.e-6 .and. res_ob(jres)%d_mean >= beta*res_ob(jres)%I_mean) then     ! Jose T 2026: no division by a zero mean demand
+                  target_rel = 0.1*I_mon + 0.9*res_ob(jres)%I_mean*(d_mon/res_ob(jres)%d_mean)                  ! Jose T 2026: was 0.1*I_mean + 0.9*d_mon/d_mean
 
-                !! Calculate release
-                if (res_ob(jres)%c_ratio >= c_thr) then
-                    ht2%flo = ht2%flo + er * target_rel
-                else
-                    !! Hanasaki et al. (2006) use the inflow of the current month: daily equivalent = today's inflow
-                    ht2%flo = ht2%flo + er*target_rel*(res_ob(jres)%c_ratio/c_thr)**2 + (1-(res_ob(jres)%c_ratio/c_thr)**2)*ht1%flo
-                end if
+              else
+                  target_rel = res_ob(jres)%I_mean + d_mon - res_ob(jres)%d_mean
+
+              end if
+
+              !! Capacity ratio threshold (0.5 in Hanasaki et al. 2006), optionally set in the dtl action file pointer
+              c_thr = 0.5
+              if (dtbl_res(id)%act(iac)%file_pointer /= "null" .and. dtbl_res(id)%act(iac)%file_pointer /= "") then
+                  read (dtbl_res(id)%act(iac)%file_pointer, *) c_thr
+              end if
+
+              !! Calculate release
+              if (res_ob(jres)%c_ratio >= c_thr) then
+                  ht2%flo = ht2%flo + er * target_rel
+              else
+                  !! Hanasaki et al. (2006) use the inflow of the current month: daily equivalent = today's inflow
+                  ht2%flo = ht2%flo + er*target_rel*(res_ob(jres)%c_ratio/c_thr)**2 + (1-(res_ob(jres)%c_ratio/c_thr)**2)*ht1%flo
+              end if
 
             case ("hydrop")
-                !! HYPE Model Hydroelectric Power Reservoir release scheme (Scheme by Arheimer et al, 2019 and implementation by Gahari et al, 2024)
-                a_amp       = dtbl_res(id)%act(iac)%const
-                b_phase     = dtbl_res(id)%act(iac)%const2
-                s_min_hype  = 0.20 * pvol_m3
-                s_lim_hype  = 0.50 * pvol_m3
-                res_ob(jres)%I_mean  = sum(res_ob(jres)%I_mon_past)/size(res_ob(jres)%I_mon_past)           ! Long term mean inflow from rolling window (m3/day)
+              !! HYPE Model Hydroelectric Power Reservoir release scheme (Scheme by Arheimer et al, 2019 and implementation by Gahari et al, 2024)
+              a_amp       = dtbl_res(id)%act(iac)%const
+              b_phase     = dtbl_res(id)%act(iac)%const2
+              s_min_hype  = 0.20 * evol_m3
+              s_lim_hype  = 0.50 * evol_m3
+              n_fill  = res_ob(jres)%n_mem_mon
+              i_first = 12*res_ob(jres)%N_memory - n_fill + 1                              !Rolling window's first index
+              
+              if (n_fill>0) then
+                res_ob(jres)%I_mean  = sum(res_ob(jres)%I_mon_past(i_first:12*res_ob(jres)%N_memory)) / n_fill         ! Long term mean inflow from rolling window (m3/day)
+              else
+                res_ob(jres)%I_mean = 0.
+              end if
 
-                F_lin  = min(1.,max(0.,(vol-s_min_hype)/(s_lim_hype-s_min_hype)))                           ! Linear factor based on storage limitations for energy
-                F_sin  = max(0.,1.0 + a_amp *((2*pi*time%day + b_phase)/(365.)))                            ! Sinusoidal factor based on demand per day of the year
+              F_lin  = min(1.,max(0.,(vol-s_min_hype)/(s_lim_hype-s_min_hype)))         ! Linear factor based on storage limitations for energy
+              F_sin  = max(0.,1.0 + a_amp *sin(2*pi*(time%day + b_phase)/(365.)))       ! Sinusoidal factor based on demand per day of the year
 
-                target_rel =  res_ob(jres)%I_mean
+              target_rel =  res_ob(jres)%I_mean
 
-                ht2%flo = ht2%flo + F_lin*F_sin*target_rel
+              ht2%flo = ht2%flo + F_lin*F_sin*target_rel
+            
+            case ("flood")
+              !! Flood control scheme - adapted version of LISFLOOD/CWATM schemes
+              t_dd = max(1.,dtbl_res(id)%act(iac)%const)
+              k_fl = dtbl_res(id)%act(iac)%const2
+              q_base = ht2%flo
 
+              if (evol_m3>pvol_m3) then
+                w_fl = min(1.,max(0.,(vol-q_base-pvol_m3)/(evol_m3-pvol_m3)))
+              elseif((vol-q_base)>pvol_m3) then
+                w_fl=1.
+              else
+                w_fl=0.
+              end if
+                
+              if (dtbl_res(id)%act(iac)%file_pointer == "quad") w_fl =  w_fl**2
+
+              !release
+              ht2%flo = q_base + k_fl*w_fl*max(0.,ht1%flo-q_base) + w_fl*(vol-q_base-pvol_m3)/t_dd
+              ht2%flo = max(ht2%flo,vol-evol_m3)
+              ht2%flo = min(ht2%flo,vol)
             end select
           
           end if    ! if action hit

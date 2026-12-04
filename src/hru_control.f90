@@ -759,11 +759,13 @@
         if (sp_ob%gwflow > 0) then
           gwflow_perc(j) = sepbtm(j)
         end if
-        !! add evap from impounded water (wetland) to et and esoil
-        hwb_d(j)%et = etday + hru(j)%water_evap
+        !! et_act takes wetland evap from esleft (already in es_day and etday).  | Jose T 2026
+        !! So impounded water then is just assigned to wet_evap 
+        !! See comments below
+        hwb_d(j)%et = etday !+ hru(j)%water_evap <-Removed this to avoid double counting
         hwb_d(j)%ecanopy = canev
         hwb_d(j)%eplant = ep_day
-        hwb_d(j)%esoil = es_day + hru(j)%water_evap 
+        hwb_d(j)%esoil = es_day !+ hru(j)%water_evap <-Removed this to avoid double counting
         hwb_d(j)%wet_evap = hru(j)%water_evap 
         hwb_d(j)%wet_out = wet_outflow
         hwb_d(j)%wet_stor = wet(j)%flo / (10. * hru(j)%area_ha)

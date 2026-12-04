@@ -95,6 +95,9 @@
 !! take canopy effects into account in the equations. For either of the
 !! CN methods, canstor will always equal zero.
       canev = 0.
+      hru(j)%water_evap = 0.
+      wet_wat_d(j)%evap = 0. !Reset every day (the reset below only runs if PET>1.e-6) |Jose T 2026
+
       pet = pet - canstor(j)
       if (pet < 0.) then
         canstor(j) = -pet
@@ -180,7 +183,7 @@
         endif
 
         !! compute evaporation from ponded water
-        wet_wat_d(j)%evap = 0.
+        ! wet_wat_d(j)%evap = 0. |Jose T 2026
         if (wet(j)%flo > 0.) then
           wetvol_mm = wet(j)%flo / (10. *  hru(j)%area_ha)    !mm=m3/(10.*ha)
           !! take all soil evap from wetland storage before taking from soil

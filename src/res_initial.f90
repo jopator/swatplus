@@ -49,7 +49,7 @@
         !! set initial values for Hanazaki parameters   |Jose T 2025
         !!! Non-irrigation
         res_ob(ires)%I_mean               = 0.0
-        res_ob(ires)%S_ini                = res_ob(ires)%pvol                                   !Hanasaki capacity = principal volume
+        res_ob(ires)%S_ini                = res_ob(ires)%pvol                                   
         res_ob(ires)%N_memory             = res_hyd(ires)%n_mem                                 !hydrology.res n_mem (default 5)   |Jose T 2026
         allocate(res_ob(ires)%I_mon_past(12*res_ob(ires)%N_memory))
         res_ob(ires)%I_mon_past           = 0.0                                                 !At the beggining of the simulation this is a 1D array of N*12 zeros
