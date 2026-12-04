@@ -376,22 +376,20 @@
       
       !! calculate stream temperature
       if (w_temp%method == 0) then
-      ob(icmd)%hd(1)%temp = max(0., 5. + .75 * wst(iwst)%weat%tave)      !! clipped at 0 C   |Jose T 2026
-      ht2%temp = max(0., 5. + .75 * wst(iwst)%weat%tave)
-      ch_stor(isdch)%temp = max(0., 5. + .75 * wst(iwst)%weat%tave)
+        ob(icmd)%hd(1)%temp = max(0., 5. + .75 * wst(iwst)%weat%tave)      !! clipped at 0 C   |Jose T 2026
+        ht2%temp = max(0., 5. + .75 * wst(iwst)%weat%tave)
+        ch_stor(isdch)%temp = max(0., 5. + .75 * wst(iwst)%weat%tave)
+        
         ch_wtmp(isdch)%d = wtemp                              !! per-channel output   |Jose T 2026
-      else if (.not. wq_day) then
-        !! method 1, no inflow today (ch_watqual4 not called): heat exchange of the stored water over the
-        !! day, depth = stored volume / (width * length)   |Jose T 2026
+
+      else if (.not. wq_day) then                             !! Water temperature methods 1 and 2
         if (ch_stor(isdch)%flo > 1.e-6) then
           twi = ch_stor(isdch)%temp
         else
           twi = ht2%temp
         end if
-        dep_st = ch_stor(isdch)%flo / (sd_ch(isdch)%chw * sd_ch(isdch)%chl * 1000.)
-        call ch_temp_exchange (twi, 24., dep_st, icmd, 2, tw_ch)
         
-        if (ch_pp(isdch)%num > 0) then
+        if (ch_pp(isdch)%num > 0) then          !Add powerplant dt
           q_pp = ht2%flo/86400.
           v_pp = ht2%flo + tot_stor(isdch)%flo
           ! loop on plant per chan and add heat
@@ -401,6 +399,10 @@
             twi = twi + dt_pp
           enddo
         end if
+
+        dep_st = ch_stor(isdch)%flo / (sd_ch(isdch)%chw * sd_ch(isdch)%chl * 1000.)  !!depth = stored volume / (width * length)   |Jose T 2026
+        
+        call ch_temp_exchange (twi, 24., dep_st, icmd, 2, tw_ch) !mixing
         
         ht2%temp = tw_ch
         ob(icmd)%hd(1)%temp = tw_ch
@@ -409,6 +411,7 @@
         tot_stor(isdch)%temp = tw_ch
         wtemp = tw_ch
         ch_wtmp(isdch)%d = tw_ch
+      
       end if
       
       !! set constituents for routing
