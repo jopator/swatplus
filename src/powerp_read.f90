@@ -126,12 +126,23 @@ subroutine powerp_read
         enddo
         write(9003,'(a,i0,a,i0,a,i0,a)') "Power plants read: ",pp_num," on ",n_ch_pp," channels and ",n_res_pp," reservoirs."
         write(*,'(a,i0,a,i0,a,i0,a)') "Power plants read: ",pp_num," on ",n_ch_pp," channels and ",n_res_pp," reservoirs."
+        
         if (n_res_pp > 0 .and. bsn_cc%lake_evap /= 1) then
             write (*,*) "Warning: reservoir power plants are ignored (lake_evap /= 1, no air2water lake temperature)"
             write (9003,*) "Warning: reservoir power plants are ignored (lake_evap /= 1, no air2water lake temperature)"
         end if
+
+        ! powerplant_day.txt: one line per active plant and day, written in time_control after call command   |Jose T 2026
+        if (pp_num>0) then
+            open (9151, file="powerplant_day.txt", recl=800)
+            write (9151,'(a)') "power plant daily heat (stream temperature methods 1-2)"
+            write (9151,'(a)') "t_in deg C;dt deg C;h_full MW;h_eff MW;curtail (0-1);usable (0-1)"
+            write (9151,'(5a8,2x,a40,2a8,6a12)') "jday", "mon", "day", "yr", "id", "name", "obj_typ", "obj_id",     &
+                "t_in", "h_full", "h_eff", "curtail", "usable", "dt"
+        end if
+        
         close (105)
-    endif
+    end if
 
     return  
 end subroutine powerp_read

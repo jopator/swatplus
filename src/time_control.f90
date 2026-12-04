@@ -53,6 +53,7 @@
       use output_ls_pesticide_module
       use water_body_module
       use water_allocation_module
+      use powerplant_module, only : pp, pp_num
       !use reservoir_data_module
       
       implicit none
@@ -83,7 +84,8 @@
       integer :: day_mo = 0          !              |
       integer :: imallo = 0
       integer :: ires = 0
-      
+      integer :: ipp  = 0            !              |powerplant counter
+
       time%yrc = time%yrc_start
       
       !! generate precip for the first day - %precip_next
@@ -252,6 +254,15 @@
           
           call command              !! command loop 
           
+          do ipp = 1,pp_num   !print powerplant outputs                                                 |Jose T 2026
+            if (time%yrc>= pp(ipp)%yr_start .and. time%yrc<=pp(ipp)%yr_end) then
+              write(9151,'(5i8,2x,a40,a8,i8,6f12.4)') time%day, time%mo, time%day_mo, time%yrc,  &
+                pp(ipp)%id, pp(ipp)%name, pp(ipp)%obj_typ, pp(ipp)%obj_id, pp(ipp)%t_in,       &
+                pp(ipp)%h_full, pp(ipp)%h_eff, pp(ipp)%curtail, pp(ipp)%usable, pp(ipp)%dt
+            end if
+          end do
+
+
           ! reset base0 heat units and yr_skip at end of year for southern hemisphere
           ! near winter solstace (winter solstice is around June 22)
           if (time%day == 181) then
