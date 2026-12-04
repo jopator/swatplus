@@ -81,7 +81,7 @@
       if (sdlat > 1.) then    !! sdlat will be >= 1. if latitude exceeds +/- 66.5 deg in winter
         h = 0.
       elseif (sdlat >= -1.) then
-        h = Acos(sdlat)
+        h = Acos(Max(-1., Min(1., sdlat)))  ! clamped: optimized code may run Acos before the test (FP trap, polar day)
       else
         h = 3.1416         !! latitude exceeds +/- 66.5 deg in summer
       endif 
